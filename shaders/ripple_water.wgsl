@@ -1,5 +1,5 @@
 // @shader name("Ripple Water") tags(animated)
-// @about("Clear pool water over tiles or pebbles, with a caustic web, sun glints and rings from the pointer.")
+// @about("Clear pool water over tiles or pebbles, with a caustic web, sun glints and a wake behind a moving pointer.")
 // @serum tier(showpiece) category(showpiece) period(8) interactive
 struct Params {
   // @color default(#45c6d6) label("Water")
@@ -20,10 +20,89 @@ struct Params {
   caustics: f32,
   // @range(0, 12) default(5) @int label("Drops")
   drops: u32,
+  // Pointer history, newest first: (x, y as canvas fractions, age in seconds, speed in canvas
+  // short sides per second). The host fills these; the defaults are too old to draw anything.
+  // Interim until anomalyco/blood#8226 adds frame.trail.
+  // @hidden default(0.5, 0.5, 1e9, 0)
+  trail0: vec4f,
+  // @hidden default(0.5, 0.5, 1e9, 0)
+  trail1: vec4f,
+  // @hidden default(0.5, 0.5, 1e9, 0)
+  trail2: vec4f,
+  // @hidden default(0.5, 0.5, 1e9, 0)
+  trail3: vec4f,
+  // @hidden default(0.5, 0.5, 1e9, 0)
+  trail4: vec4f,
+  // @hidden default(0.5, 0.5, 1e9, 0)
+  trail5: vec4f,
+  // @hidden default(0.5, 0.5, 1e9, 0)
+  trail6: vec4f,
+  // @hidden default(0.5, 0.5, 1e9, 0)
+  trail7: vec4f,
+  // @hidden default(0.5, 0.5, 1e9, 0)
+  trail8: vec4f,
+  // @hidden default(0.5, 0.5, 1e9, 0)
+  trail9: vec4f,
+  // @hidden default(0.5, 0.5, 1e9, 0)
+  trail10: vec4f,
+  // @hidden default(0.5, 0.5, 1e9, 0)
+  trail11: vec4f,
 }
 
-// Gradient of the water height at q; `pointer` is in the same aspect_uv space.
-fn slope_at(q: vec2f, pointer: vec2f, t: f32) -> vec2f {
+// Damped ring packet left by one trail sample.
+fn ring_packet(q: vec2f, s: vec4f, slot: f32) -> vec2f {
+  let age = s.z;
+  if age >= 3.0 { return vec2f(0.0); }
+  let off_hand = q - aspect_uv(s.xy * frame.resolution);
+  let d = max(length(off_hand), 0.001);
+  let off = d - 0.3 * age - 0.012;
+  let fade = 1.0 - age / 3.0;
+  // The last slots fade out so a sample pushed off the end does not pop.
+  let tail_fade = 1.0 - smoothstep(6.0, 12.0, slot);
+  let amp = 0.085 * smoothstep(0.02, 1.6, s.w) * smoothstep(0.0, 0.1, age) * fade * fade * tail_fade;
+  return off_hand / d * amp * cos(75.0 * off) * exp(-off * off * 500.0);
+}
+
+// Two arms trailing from the newest sample while the hand moves fast.
+fn bow_wake(q: vec2f) -> vec2f {
+  let head = params.trail0;
+  let tail = params.trail3;
+  if head.z >= 0.4 || tail.z - head.z >= 0.4 { return vec2f(0.0); }
+  let at = aspect_uv(head.xy * frame.resolution);
+  let travel = at - aspect_uv(tail.xy * frame.resolution);
+  if length(travel) <= 0.02 { return vec2f(0.0); }
+  let v = normalize(travel);
+  let side = vec2f(-v.y, v.x);
+  let rel = q - at;
+  let behind = -dot(rel, v);
+  let lateral = dot(rel, side);
+  let f = abs(lateral) - 0.36 * behind;
+  let amp = 0.2 * smoothstep(0.45, 1.8, head.w) * (1.0 - smoothstep(0.1, 0.4, head.z))
+    * smoothstep(0.0, 0.08, behind) * exp(-3.5 * behind);
+  return normalize(sign(lateral) * side + 0.36 * v) * amp * cos(80.0 * f) * exp(-f * f * 700.0);
+}
+
+// Slope added by the hand's recent path. Written out per slot: a loop would need an array.
+fn hand_wake(q: vec2f) -> vec2f {
+  let g = bow_wake(q)
+    + ring_packet(q, params.trail0, 0.0)
+    + ring_packet(q, params.trail1, 1.0)
+    + ring_packet(q, params.trail2, 2.0)
+    + ring_packet(q, params.trail3, 3.0)
+    + ring_packet(q, params.trail4, 4.0)
+    + ring_packet(q, params.trail5, 5.0)
+    + ring_packet(q, params.trail6, 6.0)
+    + ring_packet(q, params.trail7, 7.0)
+    + ring_packet(q, params.trail8, 8.0)
+    + ring_packet(q, params.trail9, 9.0)
+    + ring_packet(q, params.trail10, 10.0)
+    + ring_packet(q, params.trail11, 11.0);
+  // Overlapping samples add up; the cap keeps the floor readable.
+  return params.wake * g * min(1.0, 0.45 / max(length(g), 0.001));
+}
+
+// Gradient of the water height at q.
+fn slope_at(q: vec2f, t: f32) -> vec2f {
   // Bending the wave coordinates keeps the straight wave fronts from showing as a lattice.
   let w = q
     + 0.035 * sin(q.yx * vec2f(7.3, 6.1) + vec2f(TAU * t, 2.0 - TAU * t))
@@ -42,13 +121,7 @@ fn slope_at(q: vec2f, pointer: vec2f, t: f32) -> vec2f {
       * cos(k * dot(dir, w) - TAU * cycles * t + 5.3 * fi * fi);
   }
 
-  // Ring train from the pointer. Phase ~ sqrt(r) makes the wavelength grow outward, as
-  // dispersion sorts a real wake with the long waves in front.
-  let off_pointer = q - pointer;
-  let r = max(length(off_pointer), 0.001);
-  let ring = 0.36 * params.wake * exp(-3.0 * r) * smoothstep(0.0, 0.05, r);
-  // The 0.02 floor stops the wavelength collapsing into moire at the centre.
-  g += off_pointer / r * ring * cos(58.0 * sqrt(r + 0.02) - TAU * 9.0 * t);
+  g += hand_wake(q);
 
   for (var i = 0u; i < params.drops; i++) {
     let rnd = hash32(vec2f(f32(i), 7.0));
@@ -122,13 +195,12 @@ fn sky(dir: vec3f) -> vec3f {
 fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let t = fract(frame.time / 8.0);
   let p = aspect_uv(px);
-  let pointer = aspect_uv(frame.pointer * frame.resolution);
   let aa = 1.0 / min(frame.resolution.x, frame.resolution.y);
 
   let e = 0.003;
-  let g = slope_at(p, pointer, t);
-  let gx = slope_at(p + vec2f(e, 0.0), pointer, t);
-  let gy = slope_at(p + vec2f(0.0, e), pointer, t);
+  let g = slope_at(p, t);
+  let gx = slope_at(p + vec2f(e, 0.0), t);
+  let gy = slope_at(p + vec2f(0.0, e), t);
   let hxx = (gx.x - g.x) / e;
   let hyy = (gy.y - g.y) / e;
   let hxy = 0.5 * (gx.y - g.y + gy.x - g.x) / e;
