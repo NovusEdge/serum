@@ -12,16 +12,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        mode: [headless, xvfb]
         flags:
           - "--enable-unsafe-webgpu --enable-features=Vulkan"
-          - "--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader"
-          - "--enable-unsafe-webgpu --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface"
-          - "--enable-unsafe-webgpu --enable-features=Vulkan --use-webgpu-adapter=swiftshader"
+          - "--enable-unsafe-webgpu --enable-features=Vulkan --use-vulkan=native --use-angle=vulkan"
+          - "--enable-unsafe-webgpu --enable-features=Vulkan,VulkanFromANGLE --use-angle=vulkan --ignore-gpu-blocklist"
     steps:
       - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers vulkan-tools xvfb
+      # Confirms lavapipe is the Vulkan device before Chrome is asked for it.
+      - run: vulkaninfo --summary | grep -iE 'deviceName|driverName'
       - uses: browser-actions/setup-chrome@v2
         id: chrome
-      - run: |
-          "${{ steps.chrome.outputs.chrome-path }}" --version
-          "${{ steps.chrome.outputs.chrome-path }}" --headless=new --no-sandbox ${{ matrix.flags }} \
-            --virtual-time-budget=5000 --dump-dom "file://$PWD/spikes/webgpu-probe/probe.html" | grep -o '<title>.*</title>'
+      - env:
+          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.x86_64.json
+        run: |
+          chrome="${{ steps.chrome.outputs.chrome-path }}"
+          "$chrome" --version
+          url="file://$PWD/spikes/webgpu-probe/probe.html"
+          if [ "${{ matrix.mode }}" = headless ]; then
+            "$chrome" --headless=new --no-sandbox ${{ matrix.flags }} --virtual-time-budget=5000 --dump-dom "$url"
+          else
+            xvfb-run -a "$chrome" --no-sandbox --no-first-run ${{ matrix.flags }} --virtual-time-budget=5000 --dump-dom "$url"
+          fi | grep -o '<title>.*</title>'
