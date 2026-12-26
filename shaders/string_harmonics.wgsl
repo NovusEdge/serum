@@ -40,8 +40,10 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     let n = f32(params.harmonic + i);
     // The lowest string sits at the bottom.
     let base = (fi + 0.5) * pitch - 0.43;
-    let tint = mix_oklab(params.low, params.high, fi / max(count - 1.0, 1.0));
     let amp = params.amplitude * pitch * 0.8;
+    // A string's glow has died out 0.13 beyond its swing; pixels further off skip it.
+    if (abs(p.y - base) > amp + 0.13) { continue; }
+    let tint = mix_oklab(params.low, params.high, fi / max(count - 1.0, 1.0));
     let shape = sin(n * PI * u);
     let slope = cos(n * PI * u) * n * PI / (2.0 * wide);
     let phase = TAU * fract(t * f32((i + 2u) * params.tempo)) + fi * 0.9;
