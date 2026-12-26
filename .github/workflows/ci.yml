@@ -7,11 +7,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # Installs with a checksum check and caches the toolchain and ~/.cache/blood/pkgs
-      # (keyed on every package.lock).
       - uses: anomalyco/blood/.github/actions/setup-blood@v0.0.23
         with:
           version: 0.0.23
+      # setup-blood caches ~/.cache/blood/pkgs, but 0.0.23 fetches into v1/pkgs.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/blood/v1/pkgs
+          key: blood-v1-pkgs-${{ runner.os }}-0.0.23-${{ hashFiles('**/package.lock') }}
       - run: blood pkg fetch
       - run: blood check
       - run: blood test --release
