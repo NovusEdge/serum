@@ -19,8 +19,13 @@ struct Params {
   speed: u32,
 }
 
-// The undistorted scene: what a ray would see at `s` with no hole in the way.
-fn scene(s: vec2f, t: f32) -> vec3f {
+// Where the rings are centred. Off the middle of the view, so the hole bends them even
+// when the pointer rests at the centre.
+const RING_CENTRE = vec2f(0.3, 0.1);
+
+// The undistorted scene: what a ray would see at `s` with no hole in the way. `squeeze` is
+// how many times the lens has shrunk the scene here; detail fades as it nears pixel size.
+fn scene(s: vec2f, t: f32, squeeze: f32) -> vec3f {
   let horizon = -0.08;
   var col = params.sky * (1.0 + 0.8 * exp(-9.0 * abs(s.y - horizon)));
 
@@ -29,7 +34,7 @@ fn scene(s: vec2f, t: f32) -> vec3f {
     // The checker repeats every 2 cells, so an even shift per period is seamless.
     let cell = vec2f(s.x * depth * 3.0, depth * 3.0 + 2.0 * t);
     // Fade to the mean tone before cells get smaller than pixels.
-    let footprint = 3.0 * depth * depth / (0.55 * min(frame.resolution.x, frame.resolution.y));
+    let footprint = squeeze * 3.0 * depth * depth / (0.55 * min(frame.resolution.x, frame.resolution.y));
     let contrast = 1.0 - smoothstep(0.15, 0.7, footprint);
     let wave = sin(PI * cell.x) * sin(PI * cell.y);
     let check = 0.5 + 0.5 * contrast * clamp(wave * 6.0, -1.0, 1.0);
@@ -40,16 +45,20 @@ fn scene(s: vec2f, t: f32) -> vec3f {
     let h = hash22(id);
     let at = fract(s * 38.0) - 0.2 - 0.6 * h;
     let star = step(0.93, hash12(id + 71.0)) * (1.0 - smoothstep(0.04, 0.16, length(at)));
-    col += vec3f(0.8, 0.85, 1.0) * star * (0.35 + 0.65 * h.x);
+    col += vec3f(0.8, 0.85, 1.0) * star * (0.35 + 0.65 * h.x) / squeeze;
   }
 
-  let r = length(s);
+  let r = length(s - RING_CENTRE);
   let phase = fract(r * params.density - t);
   let off = abs(phase - 0.5) / params.density;
-  let line = 1.0 - smoothstep(0.004, 0.011, off);
+  // A squeezed line widens to stay a pixel across and dims to match, then melts into an
+  // even glow of the same mean brightness once neighbouring rings would touch.
+  let blur = (squeeze - 1.0) / min(frame.resolution.x, frame.resolution.y);
+  let line = (1.0 - smoothstep(0.004, 0.011 + blur, off)) * 0.011 / (0.011 + blur);
   let bloom = exp(-off * 90.0);
+  let crowded = smoothstep(0.15, 0.5, blur * params.density);
   let fade = smoothstep(0.04, 0.14, r) * exp(-1.1 * r);
-  col += params.rings * (1.1 * line + 0.3 * bloom) * fade;
+  col += params.rings * mix(1.1 * line + 0.3 * bloom, 0.023 * params.density, crowded) * fade;
   return col;
 }
 
@@ -66,7 +75,10 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   // Point-mass pull of einstein^2 / r, faded with distance so the far scene stays straight.
   let reach = 3.0 * einstein;
   let pull = einstein * einstein / (r * r) / (1.0 + r * r / (reach * reach));
-  var col = scene(p - d * pull, t);
+  // Radial stretch of the lens map r -> r * (1 - pull), the most it shrinks the scene.
+  let span = reach * reach + r * r;
+  let squeeze = 1.0 + einstein * einstein * reach * reach * (reach * reach + 3.0 * r * r) / (r * r * span * span);
+  var col = scene(p - d * pull, t, squeeze);
   // Light piles up near the Einstein radius and is swallowed close to the hole, which also
   // hides the aliasing where the image is compressed hardest.
   col *= 1.0 + 0.3 * exp(-abs(r - einstein) * 28.0);
