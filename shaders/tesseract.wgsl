@@ -100,6 +100,17 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let v1110 = vertex(r10, 1.0, 1.0, tc);
   let v1111 = vertex(r11, 1.0, 1.0, tc);
 
+  var out_color = params.base + params.far * 0.07 * exp(-4.0 * dot(p, p));
+  // No edge lights a pixel more than 0.244 from it (see edge), so pixels outside the padded
+  // bounding box of the vertices skip all 32 edges. That is about half of a 16:9 frame.
+  let lo = min(min(min(min(v0000.xy, v0001.xy), min(v0010.xy, v0011.xy)), min(min(v0100.xy, v0101.xy), min(v0110.xy, v0111.xy))),
+    min(min(min(v1000.xy, v1001.xy), min(v1010.xy, v1011.xy)), min(min(v1100.xy, v1101.xy), min(v1110.xy, v1111.xy))));
+  let hi = max(max(max(max(v0000.xy, v0001.xy), max(v0010.xy, v0011.xy)), max(max(v0100.xy, v0101.xy), max(v0110.xy, v0111.xy))),
+    max(max(max(v1000.xy, v1001.xy), max(v1010.xy, v1011.xy)), max(max(v1100.xy, v1101.xy), max(v1110.xy, v1111.xy))));
+  if (any(p < lo - 0.244) || any(p > hi + 0.244)) {
+    return vec4f(out_color + (ign(px) - 0.5) / 128.0, 1.0);
+  }
+
   var t = vec4f(0.0);
   t = over(t, edge(p, v0000, v1000, pixel, true));
   t = over(t, edge(p, v0001, v1001, pixel, true));
@@ -134,7 +145,6 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   t = over(t, edge(p, v1100, v1101, pixel, false));
   t = over(t, edge(p, v1110, v1111, pixel, false));
 
-  var out_color = params.base + params.far * 0.07 * exp(-4.0 * dot(p, p));
   out_color += (params.far * t.x + (params.near - params.far) * t.y) * params.glow;
   let core = mix(mix(params.far, params.near, t.w), vec3f(1.0), 0.55 * t.w);
   out_color = mix(out_color, core, t.z);
