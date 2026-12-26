@@ -31,7 +31,7 @@ timeout 30 sh -c "until curl -sf localhost:$port/agree.html >/dev/null; do sleep
 
 # Recent Chromium refuses the debugging port on the default profile, hence --user-data-dir.
 chromium --enable-unsafe-webgpu --enable-features=Vulkan --no-first-run --user-data-dir="$profile" \
-  --remote-debugging-port="$debug" "http://localhost:$port/agree.html?ids=$ids&run=$$" >/dev/null 2>&1 &
+  --remote-debugging-port="$debug" --remote-allow-origins='*' "http://localhost:$port/agree.html?ids=$ids&run=$$" >/dev/null 2>&1 &
 chrome=$!
 
 socket=
