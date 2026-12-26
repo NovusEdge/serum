@@ -27,7 +27,16 @@ fn flow(q: vec2f, sway: vec2f) -> vec2f {
   let b = 1.2 * q.y + sway.y;
   let c = cos(0.8 * q.x - 1.3 * q.y - sway.x);
   let v = vec2f(1.2 * sin(a) * cos(b) - 0.78 * c, -cos(a) * sin(b) - 0.48 * c);
-  return v / (length(v) + 0.05);
+  // The soft floor slows the walk in slow water, so paths that part at a stagnation point
+  // stay closer together and the crease along the dividing streamline is fainter.
+  return v / sqrt(dot(v, v) + 0.6);
+}
+
+// The grain the flow smears into streaks: a bent lattice of bumps, 0..1. The walk samples it
+// twelve times a pixel, and this costs a third of hashed value noise on the CPU renderer.
+fn speckle(q: vec2f) -> f32 {
+  let a = q * 2.1 + 1.9 * sin(q.yx * 0.83 + vec2f(1.0, 4.0)) + 1.3 * sin(q.yx * 0.31 + vec2f(2.5, 0.7));
+  return 0.5 + 0.5 * sin(a.x) * sin(a.y);
 }
 
 fn shade(uv: vec2f, px: vec2f) -> vec4f {
@@ -38,15 +47,15 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let q0 = p * params.swirl;
   let psi = sin(q0.x + sway.x) * sin(1.2 * q0.y + sway.y) + 0.6 * sin(0.8 * q0.x - 1.3 * q0.y - sway.x);
 
-  // Half a noise cell per step, so neighbouring samples blend into a streak.
-  let h = 0.55 * params.stretch / params.fineness;
+  // Under one noise cell per step, so neighbouring samples blend into a streak.
+  let h = 0.72 * params.stretch / params.fineness;
   var sum = 0.0;
   var weight = 0.0;
-  for (var k = 0; k < 14; k++) {
+  for (var k = 0; k < 12; k++) {
     let s = f32(k);
     // The pulse travelling up the kernel makes the dye appear to move downstream.
-    let w = sin(PI * (s + 0.5) / 14.0) * (1.0 + 0.85 * cos(TAU * (s / 7.0) - params.speed * turn));
-    sum += w * vnoise(p * params.fineness);
+    let w = sin(PI * (s + 0.5) / 12.0) * (1.0 + 0.7 * cos(TAU * (s / 12.0) - params.speed * turn));
+    sum += w * speckle(p * params.fineness);
     weight += w;
     p -= h * flow(p * params.swirl, sway);
   }
