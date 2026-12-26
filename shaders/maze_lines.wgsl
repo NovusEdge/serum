@@ -1,5 +1,5 @@
 // @shader name("Maze Lines") tags(animated)
-// @about("A maze draws itself outward from the centre, then a path traces its solution corner to corner.")
+// @about("A maze grows outward from the centre, a path traces its solution corner to corner, and the walls draw back in.")
 // @serum tier(useful) category(pattern) period(12)
 struct Params {
   // @color default(#f1ede4) label("Paper")
@@ -91,23 +91,31 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let q = p / size + vec2f(grid) * 0.5;
   let edge = 1.0 / (short_side * size);
 
-  // Offset so frame 0 shows the finished maze with its solution.
-  let u = fract(frame.time / 12.0 + 0.8);
+  // The solved maze holds from 0.6 to 0.86 of the loop. The offset puts t = 0 and t = 1 s
+  // (the still and the golden frame) inside that hold.
+  let u = fract(frame.time / 12.0 + 0.7);
   let reach = length(vec2f(grid) * 0.5) + 3.0;
-  let front = smoothstep(0.0, 0.44, u) * reach;
-  let fade = 1.0 - smoothstep(0.93, 0.995, u);
+  // The walls retract to a few around the centre and grow back, so no frame is blank.
+  let growth = 1.0 - clamp(u / 0.3, 0.0, 1.0);
+  let regrown = 1.0 - growth * growth - smoothstep(0.9, 1.0, u);
+  let front = mix(4.2, reach, regrown);
+  let fade = 1.0 - smoothstep(0.86, 0.9, u);
 
   let v = vec2i(floor(q + 0.5));
   var d = wall(q, v, vec2i(1, 0), grid, root, front);
   d = min(d, wall(q, v - vec2i(1, 0), vec2i(1, 0), grid, root, front));
   d = min(d, wall(q, v, vec2i(0, 1), grid, root, front));
   d = min(d, wall(q, v - vec2i(0, 1), vec2i(0, 1), grid, root, front));
-  let line = 1.0 - smoothstep(params.weight - edge, params.weight + edge, d);
+  // The outer frame stays while the walls retract.
+  let half_grid = vec2f(grid) * 0.5;
+  let outside = abs(q - half_grid) - half_grid;
+  let frame_d = abs(length(max(outside, vec2f(0.0))) + min(max(outside.x, outside.y), 0.0));
+  let line = 1.0 - smoothstep(params.weight - edge, params.weight + edge, min(d, frame_d));
 
   let exit_cell = grid - 1;
   let first = root.x + root.y;
   let total = first + exit_cell.x - root.x + exit_cell.y - root.y;
-  let head = smoothstep(0.45, 0.73, u) * f32(total);
+  let head = smoothstep(0.33, 0.6, u) * f32(total);
   var way = 9.0;
   if (head > 0.0) {
     way = route(q, vec2i(0), root, 0.0, 1.0, head);
@@ -116,11 +124,11 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let thick = params.weight * 1.25;
   var mark = 1.0 - smoothstep(thick - edge, thick + edge, way);
   let ends = min(length(q - 0.5), length(q - vec2f(exit_cell) - 0.5));
-  let shown = smoothstep(0.4, 0.46, u);
+  let shown = smoothstep(0.29, 0.34, u);
   mark = max(mark, (1.0 - smoothstep(0.24 - edge, 0.24 + edge, ends)) * shown);
 
   var c = params.paper + grain(px, 0.012);
   c = mix(c, params.trace, mark * fade);
-  c = mix(c, params.ink, line * fade);
+  c = mix(c, params.ink, line);
   return vec4f(c, 1.0);
 }

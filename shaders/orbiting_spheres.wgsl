@@ -49,6 +49,31 @@ fn open_sky(p: vec3f, n: vec3f, c: vec3f) -> f32 {
   return 1.0 - clamp(cover, 0.0, 1.0);
 }
 
+// Lays the sphere at `c` over `col`. `a` and `b` are the other two spheres, which shade it.
+// `pixel` is radians per pixel; the rim fades over one pixel instead of stepping.
+fn sphere_over(col: vec3f, ro: vec3f, rd: vec3f, c: vec3f, tint: vec3f, a: vec3f, b: vec3f, l: vec3f, pixel: f32) -> vec3f {
+  let to = c - ro;
+  let along = dot(to, rd);
+  let off = rd * along - to;
+  let miss = length(off);
+  let cover = clamp(0.5 + (params.size - miss) / (along * pixel), 0.0, 1.0);
+  if (cover <= 0.0) {
+    return col;
+  }
+  // A ray that just misses is shaded as the rim it passes.
+  let reach = min(miss, params.size);
+  let depth = sqrt(params.size * params.size - reach * reach);
+  let n = (off * (reach / max(miss, 0.00001)) - rd * depth) / params.size;
+  let pos = c + n * params.size;
+  let shadow = lit(pos, l, a) * lit(pos, l, b);
+  // The floor blocks the lower hemisphere of each sphere.
+  let sky = (0.55 + 0.45 * n.y) * open_sky(pos, n, a) * open_sky(pos, n, b);
+  let base = srgb_to_linear(tint);
+  // Light wraps a little past the terminator, which would otherwise show as a crease.
+  let wrap = clamp((dot(n, l) + 0.3) / 1.3, 0.0, 1.0);
+  return mix(col, base * (0.45 * sky + 0.75 * wrap * wrap * shadow), cover);
+}
+
 fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let p = aspect_uv(px);
   let ro = vec3f(0.0, 3.4, -5.2);
@@ -56,81 +81,56 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let right = vec3f(1.0, 0.0, 0.0);
   let up = cross(forward, right);
   let rd = normalize(forward * 1.7 + right * p.x + up * p.y);
+  let pixel = 1.0 / (1.7 * frame.resolution.y);
+  let l = normalize(vec3f(cos(params.light), 1.3, sin(params.light)));
 
   let c0 = center(0);
   let c1 = center(1);
   let c2 = center(2);
 
-  // The floor is intersected directly; only the spheres are marched.
-  var floor_t = 100.0;
-  if (rd.y < 0.0) {
-    floor_t = -ro.y / rd.y;
-  }
-  var t = 3.0;
-  var id = -1;
-  for (var i = 0; i < 48; i++) {
-    let q = ro + rd * t;
-    let d0 = length(q - c0);
-    let d1 = length(q - c1);
-    let d2 = length(q - c2);
-    let d = min(d0, min(d1, d2)) - params.size;
-    if (d < 0.002) {
-      id = 0;
-      if (d1 < d0 && d1 <= d2) {
-        id = 1;
-      } else if (d2 < d0 && d2 < d1) {
-        id = 2;
-      }
-      break;
-    }
-    t += d;
-    if (t > floor_t || t > 12.0) {
-      break;
-    }
-  }
-
-  let l = normalize(vec3f(cos(params.light), 1.3, sin(params.light)));
+  // Every shape is intersected directly, so there is no march.
   let backdrop = srgb_to_linear(params.ground);
-  var base = backdrop;
-  var n = vec3f(0.0, 1.0, 0.0);
-  var pos = ro + rd * floor_t;
-  var shadow = 1.0;
-  var sky = 1.0;
-  if (id >= 0) {
-    pos = ro + rd * t;
-    var c = c0;
-    base = srgb_to_linear(params.first);
-    if (id == 1) {
-      c = c1;
-      base = srgb_to_linear(params.second);
-    } else if (id == 2) {
-      c = c2;
-      base = srgb_to_linear(params.third);
-    }
-    n = normalize(pos - c);
-    // The floor blocks the lower hemisphere of each sphere.
-    sky = 0.55 + 0.45 * n.y;
-  }
-  if (id != 0) {
-    shadow *= lit(pos, l, c0);
-    sky *= open_sky(pos, n, c0);
-  }
-  if (id != 1) {
-    shadow *= lit(pos, l, c1);
-    sky *= open_sky(pos, n, c1);
-  }
-  if (id != 2) {
-    shadow *= lit(pos, l, c2);
-    sky *= open_sky(pos, n, c2);
+  var col = backdrop * 0.9;
+  if (rd.y < 0.0) {
+    let floor_t = -ro.y / rd.y;
+    let pos = ro + rd * floor_t;
+    let n = vec3f(0.0, 1.0, 0.0);
+    let shadow = lit(pos, l, c0) * lit(pos, l, c1) * lit(pos, l, c2);
+    let sky = open_sky(pos, n, c0) * open_sky(pos, n, c1) * open_sky(pos, n, c2);
+    // Far floor fades to the backdrop so there is no hard horizon.
+    col = mix(backdrop * (0.45 * sky + 0.65 * l.y * shadow), col, smoothstep(7.0, 16.0, floor_t));
   }
 
-  let diffuse = max(dot(n, l), 0.0) * shadow;
-  var col = base * (0.45 * sky + 0.65 * diffuse);
-  if (id < 0) {
-    // Far floor fades to the backdrop so there is no hard horizon.
-    let fade = smoothstep(7.0, 16.0, floor_t);
-    col = mix(col, backdrop * 0.9, fade);
+  // Farthest first. The centres share a height and the eye looks along +z, so z orders them.
+  if (c0.z >= c1.z && c0.z >= c2.z) {
+    col = sphere_over(col, ro, rd, c0, params.first, c1, c2, l, pixel);
+    if (c1.z >= c2.z) {
+      col = sphere_over(col, ro, rd, c1, params.second, c0, c2, l, pixel);
+      col = sphere_over(col, ro, rd, c2, params.third, c0, c1, l, pixel);
+    } else {
+      col = sphere_over(col, ro, rd, c2, params.third, c0, c1, l, pixel);
+      col = sphere_over(col, ro, rd, c1, params.second, c0, c2, l, pixel);
+    }
+  } else if (c1.z >= c2.z) {
+    col = sphere_over(col, ro, rd, c1, params.second, c0, c2, l, pixel);
+    if (c0.z >= c2.z) {
+      col = sphere_over(col, ro, rd, c0, params.first, c1, c2, l, pixel);
+      col = sphere_over(col, ro, rd, c2, params.third, c0, c1, l, pixel);
+    } else {
+      col = sphere_over(col, ro, rd, c2, params.third, c0, c1, l, pixel);
+      col = sphere_over(col, ro, rd, c0, params.first, c1, c2, l, pixel);
+    }
+  } else {
+    col = sphere_over(col, ro, rd, c2, params.third, c0, c1, l, pixel);
+    if (c0.z >= c1.z) {
+      col = sphere_over(col, ro, rd, c0, params.first, c1, c2, l, pixel);
+      col = sphere_over(col, ro, rd, c1, params.second, c0, c2, l, pixel);
+    } else {
+      col = sphere_over(col, ro, rd, c1, params.second, c0, c2, l, pixel);
+      col = sphere_over(col, ro, rd, c0, params.first, c1, c2, l, pixel);
+    }
   }
+
   col *= 1.0 - 0.18 * dot(p, p);
   let srgb = linear_to_srgb(clamp(col, vec3f(0.0), vec3f(1.0)));
   return vec4f(srgb + (ign(px) - 0.5) / 255.0, 1.0);

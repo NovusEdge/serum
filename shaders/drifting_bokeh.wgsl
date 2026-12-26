@@ -44,10 +44,12 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     }
     let disc = 1.0 - smoothstep(r - soft, r + soft, d);
     // A real aperture leaves the edge of the disc a little brighter than its middle.
-    let rim = 0.75 + 0.25 * smoothstep(0.3, 1.0, d / r);
+    let rim = 0.62 + 0.38 * smoothstep(0.45, 1.0, d / r);
     let light = mix(params.warm, params.cool, step(0.6, h.y));
-    let level = params.brightness * (0.35 + 0.65 * h.x) * (0.85 + 0.15 * breath);
-    c = mix(c, light, disc * rim * level);
+    // Squaring the hash leaves a few bright discs among many faint ones.
+    let level = params.brightness * (0.22 + 0.78 * h.x * h.x) * (0.85 + 0.15 * breath);
+    // Screen blend: overlapping discs add up like light instead of averaging to a flat tone.
+    c += light * (1.0 - c) * disc * rim * level * 1.35;
   }
   c += grain(px, 0.012);
   return vec4f(c, 1.0);

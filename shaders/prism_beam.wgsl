@@ -169,7 +169,7 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let outside = smoothstep(-pixel, pixel, inside);
 
   // Plaster: a soft pool of spill light over a mottled wall.
-  let mottle = fbm(p * 7.0, 4) - 0.5;
+  let mottle = fbm(p * 7.0, 3) - 0.5;
   var col = params.wall * (1.0 + 0.45 * mottle) * (1.25 - 0.9 * dot(p, p));
   col += (hash12(floor(px)) - 0.5) * 0.012;
 

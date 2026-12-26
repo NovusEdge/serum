@@ -101,12 +101,13 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   if on_glass > 0.0 {
     let sharp = picture(s, t);
     var bloom = vec3f(0.0);
-    for (var i = 0; i < 8; i++) {
-      let angle = TAU * f32(i) / 8.0;
-      let reach = select(0.008, 0.018, i % 2 == 1);
+    // Four diagonal taps at two radii; picture() dominates the frame cost, so taps are kept few.
+    for (var i = 0; i < 4; i++) {
+      let angle = TAU * (f32(i) + 0.5) / 4.0;
+      let reach = select(0.009, 0.018, i % 2 == 1);
       bloom += picture(s + vec2f(cos(angle) * 0.5625, sin(angle)) * reach, t);
     }
-    bloom /= 8.0;
+    bloom /= 4.0;
     light = sharp + bloom * params.glow * 0.8;
 
     // Fewer lines on small outputs keeps at least three pixels per line, which avoids moire.
@@ -129,7 +130,9 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
       phosphor *= 0.3;
     }
     // The 1.8 gain restores the brightness the dark stripes take away.
-    light *= mix(vec3f(1.0), phosphor * 1.8 + 0.25, params.depth);
+    // One-pixel stripes on a small output read as colour noise, so the mask eases off there.
+    let mask_depth = params.depth * mix(0.55, 1.0, smoothstep(240.0, 720.0, frame.resolution.y));
+    light *= mix(vec3f(1.0), phosphor * 1.8 + 0.25, mask_depth);
 
     let roll = fract(s.y - t * 3.0);
     light *= 1.0 + 0.22 * smoothstep(0.75, 0.98, roll) * (1.0 - smoothstep(0.98, 1.0, roll));

@@ -25,13 +25,14 @@ fn segment(p: vec2f, a: vec2f, b: vec2f) -> f32 {
 }
 
 fn shade(uv: vec2f, px: vec2f) -> vec4f {
-  // Offset so the frame at t = 0 shows the finished mark.
-  let s = fract(frame.time / 3.0 + 0.74);
-  let draw = smoothstep(0.02, 0.28, s);
-  let fill = smoothstep(0.26, 0.42, s);
-  let mark = smoothstep(0.4, 0.6, s);
-  let bump = sin(PI * clamp((s - 0.56) / 0.16, 0.0, 1.0));
-  let show = 1.0 - smoothstep(0.88, 0.98, s);
+  // The build takes the first 0.46 of the loop and the finished mark holds until 0.9.
+  // The offset puts t = 0 and t = 1 s (the still and the golden frame) inside the hold.
+  let s = fract(frame.time / 3.0 + 0.52);
+  let draw = smoothstep(0.0, 0.2, s);
+  let fill = smoothstep(0.16, 0.28, s);
+  let mark = smoothstep(0.27, 0.4, s);
+  let bump = sin(PI * clamp((s - 0.34) / 0.12, 0.0, 1.0));
+  let show = 1.0 - smoothstep(0.9, 0.985, s);
 
   let p = aspect_uv(px) / (1.0 + params.pop * bump);
   let aa = 1.0 / min(frame.resolution.x, frame.resolution.y);
@@ -49,14 +50,15 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let ring = (1.0 - smoothstep(hw - aa, hw + aa, ring_d)) * step(0.001, draw);
 
   // The fill closes inward from the ring.
-  let hole = (r + hw) * (1.0 - fill);
+  // Less two pixels, so the hole is gone before it shrinks to a speck.
+  let hole = (r + hw) * (1.0 - fill) - 2.0 * aa;
   let disc = (1.0 - smoothstep(r - aa, r + aa, d)) * smoothstep(hole - aa, hole + aa, d);
 
   var c = params.background;
   let halo = exp(-max(d - r, 0.0) * 14.0) * params.glow * (0.25 * fill + 0.45 * bump) * show;
   c = mix(c, params.accent, halo);
   // Faint track so the mark has a place before it draws.
-  c = mix(c, params.accent, 0.14 * (1.0 - smoothstep(hw - aa, hw + aa, abs(d - r))));
+  c = mix(c, params.accent, 0.2 * (1.0 - smoothstep(hw - aa, hw + aa, abs(d - r))));
   c = mix(c, params.accent, max(ring, disc) * show);
 
   let a = r * vec2f(-0.46, 0.02);
@@ -69,7 +71,8 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   if (len > first) {
     td = min(td, segment(p, b, mix(b, e, (len - first) / (total - first))));
   }
-  let w = hw * 1.25;
+  // The stroke grows from nothing, so the tick does not start as a full-width dot.
+  let w = hw * 1.25 * smoothstep(0.0, 0.12, mark);
   let line = (1.0 - smoothstep(w - aa, w + aa, td)) * step(0.001, mark);
   c = mix(c, params.tick, line * show);
   return vec4f(c, 1.0);
