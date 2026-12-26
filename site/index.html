@@ -4,7 +4,94 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>serum: shaders for Blood</title>
+    <meta name="description" content="A curated library of generative WGSL shaders for Blood's pkg/shader. Tune one live and copy the lines that load it." />
     <script type="module" src="/src/main.ts"></script>
   </head>
-  <body></body>
+  <body>
+    <svg hidden>
+      <symbol id="github" viewBox="0 0 16 16"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></symbol>
+    </svg>
+
+    <nav class="floatnav" id="floatnav" aria-label="Site">
+      <a class="navmark" href="./" data-top>serum<span>.</span></a>
+      <a href="#all">shaders</a>
+      <a href="#install">install</a>
+      <a href="#about">about</a>
+      <a class="navstar" href="https://github.com/NovusEdge/serum" target="_blank" rel="noopener">
+        <svg aria-hidden="true"><use href="#github" /></svg>
+        star<b class="starcount" hidden></b>
+      </a>
+    </nav>
+
+    <main class="bench">
+      <nav class="rail" aria-label="Shaders">
+        <p class="mark">serum<span>.</span></p>
+        <p class="pitch">curated shaders for blood. two lines each.</p>
+        <a class="starcta" href="https://github.com/NovusEdge/serum" target="_blank" rel="noopener">
+          <svg aria-hidden="true"><use href="#github" /></svg>
+          <span>like it? star serum on github</span><b class="starcount" hidden></b>
+        </a>
+        <div id="rail-list"></div>
+      </nav>
+
+      <section class="stage">
+        <div class="frame" id="stage">
+          <canvas class="stage-canvas" hidden></canvas>
+          <video class="stage-loop" muted loop playsinline hidden></video>
+          <div class="mode"></div>
+        </div>
+        <div class="meta" id="info" aria-live="polite"></div>
+      </section>
+
+      <aside class="side">
+        <div class="head"><span class="label">controls</span><button type="button" class="textbtn" id="reset">reset</button></div>
+        <div class="ctl playback" id="playback" hidden>
+          <div class="row"><span>speed</span><output></output></div>
+          <div class="tabs speeds" role="group" aria-label="Playback speed">
+            <button type="button" data-speed="0" aria-label="pause">❚❚</button>
+            <button type="button" data-speed="0.25">¼×</button>
+            <button type="button" data-speed="0.5">½×</button>
+            <button type="button" data-speed="1">1×</button>
+            <button type="button" data-speed="2">2×</button>
+            <button type="button" data-speed="4">4×</button>
+          </div>
+          <input type="range" min="0" max="4" step="0.05" value="1" aria-label="Fine playback speed" />
+        </div>
+        <div id="controls"></div>
+        <p class="gpu" id="notice" role="status" hidden></p>
+        <div id="copy">
+          <div class="tabs" role="tablist">
+            <button type="button" role="tab" data-tab="blood">BLOOD</button>
+            <button type="button" role="tab" data-tab="wgsl">WGSL</button>
+          </div>
+          <div class="copy"><button type="button" class="textbtn" data-copy>copy</button><pre><code></code></pre></div>
+        </div>
+      </aside>
+    </main>
+
+    <section class="band peek" id="all" aria-labelledby="all-h">
+      <h2 id="all-h">ALL SHADERS <span aria-hidden="true">↓</span></h2>
+      <div class="plates" id="plates"></div>
+    </section>
+
+    <section class="band" id="install" aria-labelledby="install-h">
+      <h2 id="install-h">INSTALL</h2>
+      <div>
+        <p>serum hands you <code>pkg/shader</code> shaders, so a project needs both. <code>pkg/shader</code> ships with Blood; list it in your <code>package.blood</code>:</p>
+        <div class="copy"><pre><code>Dep { name: "shader", source: .Blood }</code></pre></div>
+        <p>then add serum:</p>
+        <div class="copy"><pre><code>blood pkg add https://github.com/NovusEdge/serum --path=serum</code></pre></div>
+      </div>
+    </section>
+
+    <section class="band" id="about" aria-labelledby="about-h">
+      <h2 id="about-h">ABOUT</h2>
+      <div>
+        <p>every shader is original and passes the same gates: it runs on the CPU, matches the GPU, closes its loop, and stays inside the iteration budget. then it is graded and kept or cut by hand.</p>
+        <p>contributions open once the contribution guide lands.</p>
+      </div>
+    </section>
+
+    <footer>serum · MIT · a library for <a href="https://blood-lang.org">blood</a> · fonts: Open Mono, <a href="fonts/OFL.txt">SIL Open Font License 1.1</a></footer>
+  </body>
 </html>
