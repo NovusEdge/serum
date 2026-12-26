@@ -186,6 +186,16 @@ fn storm(p: vec2f, target_pos: vec2f, t: f32) -> vec4f {
       let window = 1.0 - smoothstep(0.82 * slot_len, slot_len, into);
       let dim = select(1.0, 0.75, i > 0);
       let lit = strike(x, lead, pace(slot_len), key + vec2f(100.0, 0.0)) * vec4f(vec3f(window * dim), 1.0);
+      // Once the strokes have died only the beaded afterglow is left, and it hugs the trunk.
+      // The trunk strays at most 0.34 * jag path lengths from the straight line, so pixels
+      // beyond that skip the path entirely.
+      let orb = vec2f(0.0, ORB_Y);
+      let span = target_pos - orb;
+      let h = clamp(dot(p - orb, span) / max(dot(span, span), 0.000001), 0.0, 1.0);
+      let spent = lit.x < 0.004 && lit.y < 0.01 && lit.w > 1.5;
+      if spent && length(p - orb - span * h) > 0.34 * params.jag * length(span) + 0.03 {
+        continue;
+      }
       light += vec4f(bolt(p, target_pos, key, lit), lit.x);
     }
   }
