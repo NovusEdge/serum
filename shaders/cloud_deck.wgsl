@@ -53,8 +53,11 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     let puff = ring_noise(x * 3.0, wrap * 3.0, seed + 1.0);
     let knot = ring_noise(x * 7.0, wrap * 7.0, seed + 2.0);
     let swell = smoothstep(0.85 - params.coverage, 1.25 - params.coverage, body);
-    let bumps = params.puffiness * (0.7 * puff + 0.3 * knot - 0.5);
-    let top = thick * swell * (1.0 + 1.3 * bumps);
+    // Folding the noise turns its ridges into rounded lobes with creases between them.
+    let lobes = 0.7 * abs(2.0 * puff - 1.0) + 0.3 * abs(2.0 * knot - 1.0);
+    let bumps = params.puffiness * (lobes - 0.4);
+    // The square root rounds each bank's ends into shoulders instead of straight ramps.
+    let top = thick * sqrt(swell) * (0.85 + 1.2 * bumps);
     let soft = max(thick * 0.35 * params.softness, e);
     let upper = 1.0 - smoothstep(top - soft, top + soft, above);
     let lower = smoothstep(-soft * 2.0, soft, above);
