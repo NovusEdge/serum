@@ -86,7 +86,10 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let ring_z = -p.y * ci / si;
   let r = length(vec2f(p.x, p.y / si)) / RADIUS;
   if (r > 1.2 && r < 2.45 && (ring_z > z || disc < 1.0)) {
-    var density = ring_density(r, e / (RADIUS * si));
+    // One pixel in ring radii is e * |grad r|: widest along the foreshortened axis and
+    // narrowest at the tips of the ellipse, which a single worst-case blur left soft.
+    let footprint = e * length(vec2f(p.x, p.y / (si * si))) / (RADIUS * RADIUS * r);
+    var density = ring_density(r, footprint);
     // Behind the planet only the part outside the disc shows.
     if (ring_z <= z) {
       density *= 1.0 - disc;
