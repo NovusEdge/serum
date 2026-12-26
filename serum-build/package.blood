@@ -1,0 +1,12 @@
+Package {
+    name: "serum_build"
+    entry: "serum_build.main"
+    deps: [
+        Dep { name: "shader", source: .Blood }
+        Dep { name: "image", source: .Blood }
+    ]
+    batches: [
+        Batch { name: "serum_build", include: ["serum-build/*.blood"], exclude: ["serum-build/*_tests.blood"] }
+        Batch { name: "tests", marks: [.Test, .Leaf], include: ["serum-build/*_tests.blood"] }
+    ]
+}
