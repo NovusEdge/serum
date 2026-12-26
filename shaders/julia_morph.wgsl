@@ -40,7 +40,9 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     n = i + 1;
   }
 
-  var col = mix(params.deep, params.field, 0.45 * smoothstep(0.0, 0.5, sqrt(trap)));
+  let outline = mix(params.edge, params.spark, 0.5);
+  let inside = mix(params.deep, params.field, 0.45 * smoothstep(0.0, 0.5, sqrt(trap)));
+  var col = inside;
   if (m2 > 256.0) {
     // Distance to the set, in pixels: colouring by it keeps the filaments from aliasing.
     let dist = 0.25 * sqrt(m2 / max(dot(dz, dz), 1e-12)) * log(m2);
@@ -50,11 +52,14 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     // Bands fade where they would be finer than a pixel.
     let calm = smoothstep(1.0, 6.0, dpx);
     col = mix(params.deep, params.field, exp(-dpx * 0.028));
-    col = mix(col, params.edge, exp(-dpx * 0.13));
-    col = mix(col, params.spark, exp(-dpx * 0.7));
+    col = mix(col, params.edge, exp(-dpx * 0.2));
+    col = mix(col, params.spark, 0.9 * exp(-dpx * 1.1));
     col *= 1.0 + params.bands * calm * (ring - 0.5) * 0.45;
     // Unresolved boundary pixels share one tone so the outline stays crisp.
-    col = mix(mix(params.edge, params.spark, 0.5), col, smoothstep(0.0, 0.5, dpx));
+    col = mix(outline, col, smoothstep(0.0, 0.5, dpx));
+    // Slow escapers shade into the interior tone. Without this a dust set flickers
+    // between outline and interior from one pixel to the next.
+    col = mix(col, inside, smoothstep(0.35, 1.0, smooth_n / params.detail));
   }
   col += grain(px, 0.012);
   return vec4f(clamp(col, vec3f(0.0), vec3f(1.0)), 1.0);
