@@ -28,6 +28,7 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let base = floor(u / vec2f(1.0, row_h));
 
   var best = -1.0;
+  var under = -1.0;
   var height = 0.0;
   var across = 0.0;
   var along = 0.0;
@@ -51,18 +52,24 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
         // The upper end of each leg tucks under the stitch above.
         let z = h - 0.45 * a;
         if (z > best) {
+          under = best;
           best = z;
           height = h;
           across = e.y;
           along = a;
           yarn = cell * 2.0 + vec2f(side, 0.0);
+        } else {
+          under = max(under, z);
         }
       }
     }
   }
 
   let gap = params.wool * 0.3;
-  let lit = 0.78 + params.depth * (0.55 * height - 0.33 - 0.2 * across - 0.22 * along);
+  // Where one strand barely clears the one beneath it the two meet in a crease; shading it
+  // is what separates the legs of a stitch, since overlapping strands leave no gap there.
+  let crease = 1.0 - smoothstep(0.0, 0.42, best - under);
+  let lit = 0.84 + params.depth * (0.55 * height - 0.33 - 0.2 * across - 0.22 * along - 0.4 * crease);
   let ply = sin(along * 17.0 + across * 3.4) * 0.11 * params.twist;
   let fleck = (vnoise(u * 9.0 + yarn * 3.7) - 0.5) * 0.45 * params.heather;
   let hair = (vnoise(vec2f(u.x * 21.0 + u.y * 9.0, u.y * 6.0)) - 0.5) * 0.2 * params.fuzz;
