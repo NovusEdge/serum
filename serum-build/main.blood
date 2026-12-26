@@ -76,8 +76,15 @@ pub fn main() -> u8 fails { std.sys.IoError, std.Malformed } {
                 }
                 _ => ?,
             },
+            "golden" if rest.len() == 0 || (rest.len() == 1 && rest[0] == "--update") => try { cmd_golden(rest.len() == 1)? } catch {
+                BuildError { id, msg } => {
+                    std.sys.Stdio.eprintln("FAIL $id: $msg")
+                    false
+                }
+                _ => ?,
+            },
             _ => {
-                std.sys.Stdio.eprintln("usage: serum-build check [id ...] | gen [--check]")
+                std.sys.Stdio.eprintln("usage: serum-build check [id ...] | gen [--check] | golden [--update]")
                 false
             }
         }

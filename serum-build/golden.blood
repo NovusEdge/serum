@@ -1,0 +1,36 @@
+namespace serum_build
+
+pub const GOLDEN_W: u64 = 128
+pub const GOLDEN_H: u64 = 72
+pub const GOLDEN_T: f32 = 1.0
+
+pub fn golden_rgba(sh: shader.Shader) -> Vec<u8> fails { shader.Error } {
+    let out: Vec<u8> = []
+    sh.render_cpu(shader.default_values(sh.schema()), GOLDEN_W, GOLDEN_H, GOLDEN_T, mut out)?
+    out
+}
+
+pub fn rgba_hash(rgba: [u8]) -> str { std.text.fmt_hex_u64(std.hash.fnv1a(rgba), 16) }
+
+priv fn cmd_golden(update: bool) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { BuildError, std.sys.IoError, std.Malformed } {
+    if update { std.sys.Fs.make_dir_all("golden")? }
+    let ok = true
+    for f in shader_files("shaders")? {
+        let source = std.sys.Fs.read_text(f.1)?
+        let rgba = try { golden_rgba(shader.load_source(f.0, source)?)? } catch { e => fail BuildError { id: f.0.clone(), msg: e.msg.clone() } }
+        let hash = rgba_hash(rgba)
+        let hash_path = "golden/${f.0}.hash"
+        if update {
+            std.sys.write_text(hash_path, "$hash\n")?
+            let png = try { image.png_encode(image.Image { w: GOLDEN_W.to_u32(), h: GOLDEN_H.to_u32(), pixels: rgba })? } catch { e => fail BuildError { id: f.0.clone(), msg: "png: ${e}" } }
+            std.sys.Fs.write("golden/${f.0}.png", png)?
+            continue
+        }
+        let want = if std.sys.Fs.exists(hash_path)? { std.sys.Fs.read_text(hash_path)?.trim().clone() } else { "missing" }
+        if want != hash {
+            ok = false
+            std.sys.Stdio.eprintln("golden ${f.0}: $want -> $hash")
+        }
+    }
+    ok
+}
