@@ -1,0 +1,19 @@
+namespace serum_build
+
+/// Returned for identical images, where PSNR is infinite.
+pub const PSNR_IDENTICAL: f64 = 99.0
+
+/// Peak signal-to-noise ratio in dB over the RGB channels of two equal-size RGBA8 images.
+pub fn psnr(a: [u8], b: [u8]) -> f64 requires a.len() == b.len() && a.len() % 4 == 0 {
+    let sum: f64 = 0.0
+    let n: u64 = 0
+    for i in 0..a.len() {
+        if i % 4 == 3 { continue }
+        let d = a[i].to_f64() - b[i].to_f64()
+        sum += d * d
+        n += 1
+    }
+    if n == 0 || sum == 0.0 { return PSNR_IDENTICAL }
+    let mse = sum / n.to_f64()
+    std.num.min(PSNR_IDENTICAL, 10.0 * std.f64.log10(255.0 * 255.0 / mse))
+}

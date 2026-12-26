@@ -1,0 +1,96 @@
+namespace serum_build
+
+/// `.None` until the first batch sets it (spec: thresholds come from the first batch).
+pub const SEAM_MIN_PSNR: Option<f64> = .None
+
+pub struct Report { pub id: str, pub header: Header, pub controls: u64, pub seam_psnr: Option<f64>, pub errors: Vec<str> }
+
+pub fn id_ok(id: str) -> bool {
+    if id.len() == 0 { return false }
+    let c0 = id.byte(0)
+    if !(c0 >= 'a' && c0 <= 'z') { return false }
+    for i in 0..id.len() {
+        let c = id.byte(i)
+        if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_') { return false }
+    }
+    true
+}
+
+/// Whether `sin(` appears inside the parentheses of some `fract(` call.
+priv fn has_sin_hash(src: str) -> bool {
+    let at: u64 = 0
+    while (try src[at..src.len()].find("fract(")) is .Ok(i) {
+        let start = at + i + 6
+        let depth: u64 = 1
+        let j = start
+        while j < src.len() && depth > 0 {
+            if src.byte(j) == '(' { depth += 1 }
+            if src.byte(j) == ')' { depth -= 1 }
+            j += 1
+        }
+        if src[start..j].contains("sin(") { return true }
+        at = start
+    }
+    false
+}
+
+priv fn render(sh: shader.Shader, vals: Vec<shader.V>, w: u64, h: u64, t: f32) -> Result<Vec<u8>, str> {
+    let out: Vec<u8> = []
+    try { sh.render_cpu(vals, w, h, t, mut out)? } catch { e => return .Err(e.msg.clone()) }
+    .Ok(out)
+}
+
+/// Renders at the defaults, then with each param at its min and at its max.
+priv fn sweep(sh: shader.Shader, defaults: Vec<shader.V>, mut errors: Vec<str>) {
+    if render(sh, defaults, 64, 36, 1.0) is .Err(m) { errors.push("render at defaults: $m") }
+    let params = sh.schema().params()
+    for i in 0..params.len() {
+        let p = params[i]
+        // An enum's range is not its option list: its extremes are the first and last option.
+        let is_choice = p.control == .Choice
+        let low = if is_choice { 0.0 } else { p.min }
+        let high = if is_choice { (p.options.len() - 1).to_f64() } else { p.max }
+        for (label, v) in [("min", low), ("max", high)] {
+            let vals = defaults.clone()
+            // value_of refuses a number for a colour, so colours keep their default.
+            vals[i] = shader.value_of(p, "$v") ?? vals[i]
+            if render(sh, vals, 64, 36, 1.0) is .Err(m) { errors.push("render with ${p.name} at $label: $m") }
+        }
+    }
+}
+
+/// PSNR between the first frame of the loop and the frame one period later.
+priv fn seam(sh: shader.Shader, defaults: Vec<shader.V>, period: f64) -> Result<f64, str> {
+    let first = render(sh, defaults, 96, 54, 0.0)?
+    let last = render(sh, defaults, 96, 54, period.to_f32())?
+    .Ok(psnr(first, last))
+}
+
+pub fn check_source(id: str, source: str) -> Report {
+    let r = Report { id: id.clone(), header: Header { tier: .Useful, category: "", period: .None }, controls: 0, seam_psnr: .None, errors: [] }
+    let sh = try { shader.load_source(id, source)? } catch { e => { r.errors.push("load: line ${e.line}: ${e.msg}"); return r } }
+    if sh.runs() != .Anywhere { r.errors.push("load: shader is GPU-only"); return r }
+    let schema = sh.schema()
+    let defaults = shader.default_values(schema)
+    sweep(sh, defaults, mut r.errors)
+    if has_sin_hash(source) { r.errors.push("hash with pcg3d or the prelude hashes, not fract(sin(..))") }
+    try { r.header = parse_header(id, source, schema.animated())? } catch { e => r.errors.push(e.msg.clone()) }
+    if r.header.period is .Some(period) {
+        match seam(sh, defaults, period) {
+            .Ok(p) => {
+                r.seam_psnr = .Some(p)
+                if SEAM_MIN_PSNR is .Some(min) {
+                    if p < min { r.errors.push("loop seam PSNR $p dB is below $min dB") }
+                }
+            }
+            .Err(m) => r.errors.push("render for the loop seam: $m"),
+        }
+    }
+    let params = schema.params()
+    r.controls = params.len()
+    if r.controls < 3 || r.controls > 9 { r.errors.push("has ${r.controls} controls; needs 3 to 9") }
+    for p in params {
+        if p.inferred { r.errors.push("param ${p.name} has no annotation; give it a range or control") }
+    }
+    r
+}
