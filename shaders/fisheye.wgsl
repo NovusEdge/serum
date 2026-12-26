@@ -56,10 +56,11 @@ fn street_map(q: vec2f, aa: f32, t: f32) -> vec3f {
   let width = vec2f(0.075) + 0.07 * avenue;
   let street = 1.0 - smoothstep(width - blur, width + blur, off);
   c = mix(c, params.road, max(street.x, street.y));
-  let dash = vec2f(
-    avenue.x * step(0.5, fract(g.y * 5.0)),
-    avenue.y * step(0.5, fract(g.x * 5.0)),
-  ) * (1.0 - smoothstep(vec2f(0.012), vec2f(0.012 + blur), off));
+  // Dashes fill the second half of each fifth of a block, with ends a pixel soft.
+  let end_blur = 5.0 * blur;
+  let along = abs(fract(g.yx * 5.0) - 0.75);
+  let dash = avenue * (1.0 - smoothstep(vec2f(0.25 - end_blur), vec2f(0.25 + end_blur), along))
+    * (1.0 - smoothstep(vec2f(0.012), vec2f(0.012 + blur), off));
   c = mix(c, params.paper, max(dash.x * (1.0 - street.y), dash.y * (1.0 - street.x)));
 
   let bank = q.y - 0.17 * sin(q.x * 3.3 + 0.6) + 0.24 * q.x + 0.08;

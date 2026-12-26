@@ -51,7 +51,10 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let p = aspect_uv(px);
   let e = 1.0 / min(frame.resolution.x, frame.resolution.y);
   let g = growth(p);
-  let step_v = abs(growth(p + vec2f(0.0, e)).x - g.x);
+  // Rings per pixel, estimated instead of measured with a second growth() call: the ring
+  // coordinate rises by about `rings` per unit height, and up to three times faster where
+  // the grain squeezes past a knot.
+  let step_v = e * params.rings * (1.0 + 2.0 * g.z);
   // Uneven ring spacing: some years grow wide, some narrow.
   let v = g.x + 0.7 * vnoise(vec2f(g.x * 0.8, 3.0));
   let f = fract(v);

@@ -22,7 +22,7 @@ struct Params {
 
 const RADIUS = 0.29;
 const EYE = 4.0;
-const SAMPLES = 18;
+const SAMPLES = 14;
 
 // World to the ball's own frame: a fixed tilt, then one whole turn per period.
 fn to_ball(v: vec3f, spin: vec2f) -> vec3f {
@@ -56,14 +56,20 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   if off_axis < reach * reach {
     let spin = vec2f(cos(TAU * t), sin(TAU * t));
 
-    // The pointer picks the point of the ball under it; past the edge it stays near the limb.
-    var aim = aspect_uv(frame.pointer * frame.resolution) / (RADIUS * 1.1);
-    let far = length(aim);
-    if far > 0.95 {
-      aim *= 0.95 / far;
+    // The pointer picks the point under it on a sphere at mid-blade height, found along the
+    // pointer's own view ray so the tuft sits exactly under the cursor. Past the edge the ray's
+    // closest point is pulled in, so the tuft stays near the limb.
+    let tuft_radius = RADIUS + 0.5 * params.blade_length;
+    let pointer_rd = normalize(vec3f(aspect_uv(frame.pointer * frame.resolution), EYE));
+    var nearest = ro - pointer_rd * dot(ro, pointer_rd);
+    let miss = length(nearest);
+    let limb = 0.95 * tuft_radius;
+    if miss > limb {
+      nearest *= limb / miss;
     }
+    let aim = (nearest - pointer_rd * sqrt(tuft_radius * tuft_radius - dot(nearest, nearest))) / tuft_radius;
     // The field vanishes at this direction and at its antipode: the two cowlicks.
-    let pole = to_ball(vec3f(aim, -sqrt(1.0 - dot(aim, aim))), spin);
+    let pole = to_ball(aim, spin);
 
     let key = normalize(vec3f(-0.6, 0.65, -0.45));
     let cells = params.density;
