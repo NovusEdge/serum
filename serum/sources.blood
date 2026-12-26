@@ -119,26 +119,31 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     let beat = frame.time * 2.0;
     let now = level(i, f, beat);
 
-    // The cap is the highest level of the last beat and a half, each sinking under gravity.
-    // Samples sit on a fixed 1/32-beat grid so the cap does not jitter between frames.
-    var peak = now;
-    let grid = floor(beat * 32.0);
-    for (var k = 0; k < 48; k++) {
-      let at = (grid - f32(k)) / 32.0;
-      let age = beat - at;
-      peak = max(peak, level(i, f, at) - params.fall * age * age * 0.5);
-    }
-
     let half_w = 0.5 * pitch * (1.0 - params.gap);
     let x = px.x - margin - (i + 0.5) * pitch;
     let tall = max(now * span, 2.0 * half_w);
+    let cap_h = max(1.5 * frame.dpr, 0.16 * half_w);
+
+    // The cap is the highest level of the last beat and a half, each sinking under gravity.
+    // Samples sit on a fixed 1/16-beat grid so the cap does not jitter between frames.
+    // Only pixels in the strip the cap can occupy pay for the history.
+    var peak = now;
+    let cap_top = floor_y - max(span, tall) - 4.0 * cap_h - 1.0;
+    if (abs(x) < half_w + 1.0 && px.y < floor_y - tall && px.y > cap_top) {
+      let grid = floor(beat * 16.0);
+      for (var k = 0; k < 24; k++) {
+        let at = (grid - f32(k)) / 16.0;
+        let age = beat - at;
+        peak = max(peak, level(i, f, at) - params.fall * age * age * 0.5);
+      }
+    }
+
     let d = sd_round_box(vec2f(x, px.y - (floor_y - 0.5 * tall)), vec2f(half_w, 0.5 * tall), half_w);
     let rise = clamp((floor_y - px.y) / span, 0.0, 1.0);
     let fill = mix_oklab(params.low, params.high, rise);
     c += params.low * 0.18 * exp(-max(d, 0.0) / (0.5 * pitch)) * now;
     c = mix(c, fill, 1.0 - smoothstep(-0.7, 0.7, d));
 
-    let cap_h = max(1.5 * frame.dpr, 0.16 * half_w);
     let cap_y = floor_y - max(peak * span, tall) - 3.0 * cap_h;
     let dc = sd_round_box(vec2f(x, px.y - cap_y), vec2f(half_w, cap_h), cap_h);
     c = mix(c, params.cap, (1.0 - smoothstep(-0.7, 0.7, dc)) * 0.85);
@@ -532,13 +537,14 @@ fn segment(p: vec2f, a: vec2f, b: vec2f) -> f32 {
 }
 
 fn shade(uv: vec2f, px: vec2f) -> vec4f {
-  // Offset so the frame at t = 0 shows the finished mark.
-  let s = fract(frame.time / 3.0 + 0.74);
-  let draw = smoothstep(0.02, 0.28, s);
-  let fill = smoothstep(0.26, 0.42, s);
-  let mark = smoothstep(0.4, 0.6, s);
-  let bump = sin(PI * clamp((s - 0.56) / 0.16, 0.0, 1.0));
-  let show = 1.0 - smoothstep(0.88, 0.98, s);
+  // The build takes the first 0.46 of the loop and the finished mark holds until 0.9.
+  // The offset puts t = 0 and t = 1 s (the still and the golden frame) inside the hold.
+  let s = fract(frame.time / 3.0 + 0.52);
+  let draw = smoothstep(0.0, 0.2, s);
+  let fill = smoothstep(0.16, 0.28, s);
+  let mark = smoothstep(0.27, 0.4, s);
+  let bump = sin(PI * clamp((s - 0.34) / 0.12, 0.0, 1.0));
+  let show = 1.0 - smoothstep(0.9, 0.985, s);
 
   let p = aspect_uv(px) / (1.0 + params.pop * bump);
   let aa = 1.0 / min(frame.resolution.x, frame.resolution.y);
@@ -556,14 +562,15 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let ring = (1.0 - smoothstep(hw - aa, hw + aa, ring_d)) * step(0.001, draw);
 
   // The fill closes inward from the ring.
-  let hole = (r + hw) * (1.0 - fill);
+  // Less two pixels, so the hole is gone before it shrinks to a speck.
+  let hole = (r + hw) * (1.0 - fill) - 2.0 * aa;
   let disc = (1.0 - smoothstep(r - aa, r + aa, d)) * smoothstep(hole - aa, hole + aa, d);
 
   var c = params.background;
   let halo = exp(-max(d - r, 0.0) * 14.0) * params.glow * (0.25 * fill + 0.45 * bump) * show;
   c = mix(c, params.accent, halo);
   // Faint track so the mark has a place before it draws.
-  c = mix(c, params.accent, 0.14 * (1.0 - smoothstep(hw - aa, hw + aa, abs(d - r))));
+  c = mix(c, params.accent, 0.2 * (1.0 - smoothstep(hw - aa, hw + aa, abs(d - r))));
   c = mix(c, params.accent, max(ring, disc) * show);
 
   let a = r * vec2f(-0.46, 0.02);
@@ -576,7 +583,8 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   if (len > first) {
     td = min(td, segment(p, b, mix(b, e, (len - first) / (total - first))));
   }
-  let w = hw * 1.25;
+  // The stroke grows from nothing, so the tick does not start as a full-width dot.
+  let w = hw * 1.25 * smoothstep(0.0, 0.12, mark);
   let line = (1.0 - smoothstep(w - aa, w + aa, td)) * step(0.001, mark);
   c = mix(c, params.tick, line * show);
   return vec4f(c, 1.0);
@@ -637,8 +645,11 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     let puff = ring_noise(x * 3.0, wrap * 3.0, seed + 1.0);
     let knot = ring_noise(x * 7.0, wrap * 7.0, seed + 2.0);
     let swell = smoothstep(0.85 - params.coverage, 1.25 - params.coverage, body);
-    let bumps = params.puffiness * (0.7 * puff + 0.3 * knot - 0.5);
-    let top = thick * swell * (1.0 + 1.3 * bumps);
+    // Folding the noise turns its ridges into rounded lobes with creases between them.
+    let lobes = 0.7 * abs(2.0 * puff - 1.0) + 0.3 * abs(2.0 * knot - 1.0);
+    let bumps = params.puffiness * (lobes - 0.4);
+    // The square root rounds each bank's ends into shoulders instead of straight ramps.
+    let top = thick * sqrt(swell) * (0.85 + 1.2 * bumps);
     let soft = max(thick * 0.35 * params.softness, e);
     let upper = 1.0 - smoothstep(top - soft, top + soft, above);
     let lower = smoothstep(-soft * 2.0, soft, above);
@@ -687,13 +698,62 @@ fn scene(p: vec3f) -> f32 {
   let row = select(params.aisle, params.aisle + 2.4, x > params.aisle + 1.2);
   let q = vec3f(x - row, p.y, z);
   let r = params.radius;
-  var d = length(q.xz) - r * (1.0 - 0.05 * p.y);
-  d = max(d, p.y - 3.3);
-  d = min(d, box3(q - vec3f(0.0, 0.11, 0.0), vec3f(r * 1.35, 0.11, r * 1.35)));
-  d = min(d, box3(q - vec3f(0.0, 3.2, 0.0), vec3f(r * 1.35, 0.1, r * 1.35)));
-  d = min(d, length(max(abs(vec2f(q.x, p.y - 3.52)) - vec2f(r * 1.15, 0.22), vec2f(0.0))));
-  d = min(d, box3(vec3f(p.x, p.y - 3.86, z), vec3f(params.aisle + r, 0.12, 0.16)));
-  return min(d, p.y);
+  let from_axis = length(q.xz);
+  // Most samples are in open air. Far from a column its bounding cylinder stands in for the
+  // shaft, plinth and capital, and below the lintels a plane stands in for them. Both are
+  // lower bounds, used only past 0.5 so the sun shadow's penumbra never sees them.
+  var d = from_axis - r * 1.95;
+  if (d < 0.5) {
+    d = max(from_axis - r * (1.0 - 0.05 * p.y), p.y - 3.3);
+    d = min(d, box3(q - vec3f(0.0, 0.11, 0.0), vec3f(r * 1.35, 0.11, r * 1.35)));
+    d = min(d, box3(q - vec3f(0.0, 3.2, 0.0), vec3f(r * 1.35, 0.1, r * 1.35)));
+  }
+  var above = 3.3 - p.y;
+  if (above < 0.5) {
+    above = length(max(abs(vec2f(q.x, p.y - 3.52)) - vec2f(r * 1.15, 0.22), vec2f(0.0)));
+    above = min(above, box3(vec3f(p.x, p.y - 3.86, z), vec3f(params.aisle + r, 0.12, 0.16)));
+  }
+  return min(min(d, above), p.y);
+}
+
+// The stone at q, lit by the sun and seen through `dist` of haze.
+fn stone_at(q: vec3f, dist: f32, air: vec3f, sun: vec3f) -> vec3f {
+  let e = 0.003 * max(dist, 1.0);
+  let k = vec2f(1.0, -1.0);
+  let n = normalize(k.xyy * scene(q + k.xyy * e) + k.yyx * scene(q + k.yyx * e)
+    + k.yxy * scene(q + k.yxy * e) + k.xxx * scene(q + k.xxx * e));
+
+  var lit = 1.0;
+  var along = 0.04;
+  let start = q + n * 0.02;
+  for (var i = 0; i < 28; i++) {
+    let s = start + sun * along;
+    if (s.y > 4.0) {
+      break;
+    }
+    let d = scene(s);
+    lit = min(lit, clamp(14.0 * d / along, 0.0, 1.0));
+    if (lit < 0.01) {
+      break;
+    }
+    along += clamp(d, 0.05, 1.2);
+  }
+
+  var albedo = params.stone;
+  if (q.y < 0.01) {
+    // Paving: two tiles per column bay, so the pattern repeats with the dolly.
+    let tile = floor(vec2f(q.x, q.z) * 2.0 / params.spacing);
+    let check = tile.x + tile.y - 2.0 * floor((tile.x + tile.y) / 2.0);
+    albedo *= mix(0.9, 0.68 + 0.14 * check, exp(-0.05 * dist));
+  }
+  let diffuse = max(dot(n, sun), 0.0) * lit;
+  let ambient = (0.42 + 0.14 * n.y - 0.08 * n.z) * mix(vec3f(1.0), params.haze, 0.6);
+  // Corners between floor and column read darker.
+  let contact = 0.6 + 0.4 * clamp(scene(q + n * 0.25) * 4.0, 0.0, 1.0);
+  let surface = albedo * (ambient * contact + params.sunlight * diffuse * 1.05);
+  // The march stops at 40, so thin haze must still finish its fade by then.
+  let seen = exp(-params.density * max(dist - 1.5, 0.0)) * (1.0 - smoothstep(24.0, 40.0, dist));
+  return mix(air, surface, seen);
 }
 
 fn shade(uv: vec2f, px: vec2f) -> vec4f {
@@ -701,56 +761,47 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let t = fract(frame.time / 6.0);
   let ro = vec3f(0.0, 1.45, params.spacing * t);
   let rd = normalize(vec3f(p.x, p.y + 0.07, 0.82));
+  // Angle one pixel subtends.
+  let pixel = 1.0 / (0.82 * min(frame.resolution.x, frame.resolution.y));
 
   var dist = 0.1;
+  var hit = false;
+  // The closest the ray came to stone it then passed, in pixels, and where. A pass within a
+  // pixel is a silhouette edge that covers part of this pixel.
+  var last_gap = 1000.0;
+  var last_dist = dist;
+  var edge_gap = 1.0;
+  var edge_dist = 0.0;
   for (var i = 0; i < 72; i++) {
     let d = scene(ro + rd * dist);
-    if (d < 0.0015 * dist || dist > 40.0) {
+    if (d < 0.0015 * dist) {
+      hit = true;
       break;
     }
+    let gap = d / (dist * pixel);
+    if (gap > last_gap && last_gap < edge_gap) {
+      edge_gap = last_gap;
+      edge_dist = last_dist;
+    }
+    last_gap = gap;
+    last_dist = dist;
     dist += d;
+    if (dist > 40.0) {
+      break;
+    }
   }
 
   let sun = normalize(vec3f(-0.75, params.sun_height, 0.4));
   let glow = pow(max(rd.z, 0.0), 14.0);
   let air = mix(params.haze * (0.82 + 0.25 * smoothstep(-0.1, 0.5, rd.y)), params.sunlight, 0.75 * glow);
   var col = air;
-  if (dist < 40.0) {
-    let q = ro + rd * dist;
-    let e = 0.002 * max(dist, 1.0);
-    let k = vec2f(1.0, -1.0);
-    let n = normalize(k.xyy * scene(q + k.xyy * e) + k.yyx * scene(q + k.yyx * e)
-      + k.yxy * scene(q + k.yxy * e) + k.xxx * scene(q + k.xxx * e));
-
-    var lit = 1.0;
-    var along = 0.04;
-    let start = q + n * 0.02;
-    for (var i = 0; i < 28; i++) {
-      let s = start + sun * along;
-      if (s.y > 4.0) {
-        break;
-      }
-      let d = scene(s);
-      lit = min(lit, clamp(14.0 * d / along, 0.0, 1.0));
-      if (lit < 0.01) {
-        break;
-      }
-      along += clamp(d, 0.05, 1.2);
-    }
-
-    var albedo = params.stone;
-    if (q.y < 0.01) {
-      // Paving: two tiles per column bay, so the pattern repeats with the dolly.
-      let tile = floor(vec2f(q.x, q.z) * 2.0 / params.spacing);
-      let check = tile.x + tile.y - 2.0 * floor((tile.x + tile.y) / 2.0);
-      albedo *= mix(0.9, 0.68 + 0.14 * check, exp(-0.05 * dist));
-    }
-    let diffuse = max(dot(n, sun), 0.0) * lit;
-    let ambient = (0.42 + 0.14 * n.y - 0.08 * n.z) * mix(vec3f(1.0), params.haze, 0.6);
-    // Corners between floor and column read darker.
-    let contact = 0.6 + 0.4 * clamp(scene(q + n * 0.25) * 4.0, 0.0, 1.0);
-    let surface = albedo * (ambient * contact + params.sunlight * diffuse * 1.05);
-    col = mix(air, surface, exp(-params.density * max(dist - 1.5, 0.0)));
+  if (hit) {
+    col = stone_at(ro + rd * dist, dist, air, sun);
+  }
+  if (edge_gap < 1.0) {
+    // A hit is declared at 0.0015 / pixel of a pixel, so coverage is full there.
+    let cover = clamp((1.0 - edge_gap) / (1.0 - 0.0015 / pixel), 0.0, 1.0);
+    col = mix(col, stone_at(ro + rd * edge_dist, edge_dist, air, sun), cover);
   }
 
   col *= 1.0 - 0.28 * dot(p, p);
@@ -994,12 +1045,13 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   if on_glass > 0.0 {
     let sharp = picture(s, t);
     var bloom = vec3f(0.0);
-    for (var i = 0; i < 8; i++) {
-      let angle = TAU * f32(i) / 8.0;
-      let reach = select(0.008, 0.018, i % 2 == 1);
+    // Four diagonal taps at two radii; picture() dominates the frame cost, so taps are kept few.
+    for (var i = 0; i < 4; i++) {
+      let angle = TAU * (f32(i) + 0.5) / 4.0;
+      let reach = select(0.009, 0.018, i % 2 == 1);
       bloom += picture(s + vec2f(cos(angle) * 0.5625, sin(angle)) * reach, t);
     }
-    bloom /= 8.0;
+    bloom /= 4.0;
     light = sharp + bloom * params.glow * 0.8;
 
     // Fewer lines on small outputs keeps at least three pixels per line, which avoids moire.
@@ -1022,7 +1074,9 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
       phosphor *= 0.3;
     }
     // The 1.8 gain restores the brightness the dark stripes take away.
-    light *= mix(vec3f(1.0), phosphor * 1.8 + 0.25, params.depth);
+    // One-pixel stripes on a small output read as colour noise, so the mask eases off there.
+    let mask_depth = params.depth * mix(0.55, 1.0, smoothstep(240.0, 720.0, frame.resolution.y));
+    light *= mix(vec3f(1.0), phosphor * 1.8 + 0.25, mask_depth);
 
     let roll = fract(s.y - t * 3.0);
     light *= 1.0 + 0.22 * smoothstep(0.75, 0.98, roll) * (1.0 - smoothstep(0.98, 1.0, roll));
@@ -1070,7 +1124,16 @@ fn flow(q: vec2f, sway: vec2f) -> vec2f {
   let b = 1.2 * q.y + sway.y;
   let c = cos(0.8 * q.x - 1.3 * q.y - sway.x);
   let v = vec2f(1.2 * sin(a) * cos(b) - 0.78 * c, -cos(a) * sin(b) - 0.48 * c);
-  return v / (length(v) + 0.05);
+  // The soft floor slows the walk in slow water, so paths that part at a stagnation point
+  // stay closer together and the crease along the dividing streamline is fainter.
+  return v / sqrt(dot(v, v) + 0.6);
+}
+
+// The grain the flow smears into streaks: a bent lattice of bumps, 0..1. The walk samples it
+// twelve times a pixel, and this costs a third of hashed value noise on the CPU renderer.
+fn speckle(q: vec2f) -> f32 {
+  let a = q * 2.1 + 1.9 * sin(q.yx * 0.83 + vec2f(1.0, 4.0)) + 1.3 * sin(q.yx * 0.31 + vec2f(2.5, 0.7));
+  return 0.5 + 0.5 * sin(a.x) * sin(a.y);
 }
 
 fn shade(uv: vec2f, px: vec2f) -> vec4f {
@@ -1081,15 +1144,15 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let q0 = p * params.swirl;
   let psi = sin(q0.x + sway.x) * sin(1.2 * q0.y + sway.y) + 0.6 * sin(0.8 * q0.x - 1.3 * q0.y - sway.x);
 
-  // Half a noise cell per step, so neighbouring samples blend into a streak.
-  let h = 0.55 * params.stretch / params.fineness;
+  // Under one noise cell per step, so neighbouring samples blend into a streak.
+  let h = 0.72 * params.stretch / params.fineness;
   var sum = 0.0;
   var weight = 0.0;
-  for (var k = 0; k < 14; k++) {
+  for (var k = 0; k < 12; k++) {
     let s = f32(k);
     // The pulse travelling up the kernel makes the dye appear to move downstream.
-    let w = sin(PI * (s + 0.5) / 14.0) * (1.0 + 0.85 * cos(TAU * (s / 7.0) - params.speed * turn));
-    sum += w * vnoise(p * params.fineness);
+    let w = sin(PI * (s + 0.5) / 12.0) * (1.0 + 0.7 * cos(TAU * (s / 12.0) - params.speed * turn));
+    sum += w * speckle(p * params.fineness);
     weight += w;
     p -= h * flow(p * params.swirl, sway);
   }
@@ -1132,6 +1195,8 @@ struct Params {
 
 // Ground covered in one period. Everything that varies along z repeats over it.
 const STRETCH = 24.0;
+// Farthest ground drawn.
+const FAR = 70.0;
 
 fn ground(q: vec2f) -> f32 {
   let w = TAU * q.y / STRETCH;
@@ -1151,6 +1216,11 @@ fn ground(q: vec2f) -> f32 {
   return params.height * (profile * amp + swell);
 }
 
+// Share of the view lost to haze at `dist`, complete at FAR.
+fn haze_at(dist: f32) -> f32 {
+  return max(1.0 - exp(-max(dist - 4.0, 0.0) * 0.034), smoothstep(0.6 * FAR, FAR, dist));
+}
+
 fn sky(dir: vec3f, sun_dir: vec3f) -> vec3f {
   let up = max(dir.y, 0.0);
   var c = mix(params.haze, params.zenith, smoothstep(0.0, 0.34, up));
@@ -1160,70 +1230,126 @@ fn sky(dir: vec3f, sun_dir: vec3f) -> vec3f {
   return c;
 }
 
+// Sand colour at the ground point `g`, `dist` from the eye, before haze.
+fn sand_at(g: vec2f, dist: f32, toward_eye: vec2f, sun_dir: vec3f) -> vec3f {
+  let h = ground(g);
+  // A difference taken across a crest gives a false slope and speckles the crest line, so
+  // the steps are well under a pixel and lean toward the eye, onto the face it sees.
+  let e = (0.003 + 0.0005 * dist) * toward_eye;
+  let slope = vec2f(ground(g + vec2f(e.x, 0.0)) - h, ground(g + vec2f(0.0, e.y)) - h) / e;
+
+  // Ripples tilt the normal only; they fade out before they reach pixel size.
+  let fine = params.ripples * (1.0 - smoothstep(2.5, 8.0, dist));
+  let phase = g.x * 27.0 + 2.2 * sin(TAU * g.y * 9.0 / STRETCH + g.x * 1.7) + TAU * g.y * 40.0 / STRETCH;
+  let n = normalize(vec3f(-slope.x + 0.11 * fine * cos(phase), 1.0, -slope.y + 0.05 * fine * cos(phase)));
+
+  let at = vec3f(g.x, h, g.y);
+  let top = params.height * 1.2;
+  var open = 1.0;
+  var s = 0.12;
+  for (var i = 0; i < 14; i++) {
+    let q = at + sun_dir * s;
+    open = min(open, clamp(0.5 + 9.0 * (q.y - ground(q.xz)) / s, 0.0, 1.0));
+    if (open <= 0.0 || q.y > top) { break; }
+    s *= 1.35;
+  }
+
+  let light = smoothstep(0.0, 0.55, dot(n, sun_dir)) * open;
+  let skylight = 0.55 + 0.45 * n.y;
+  let low = clamp(h / max(params.height, 0.1), 0.0, 1.0);
+  let c = params.shade_tint * skylight * (0.72 + 0.28 * low);
+  return mix(c, params.sand * (0.9 + 0.2 * low), light);
+}
+
 fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let p = aspect_uv(px);
   let t = fract(frame.time / 12.0);
   let eye = vec3f(0.3 * sin(TAU * t), params.altitude + 0.1 * sin(TAU * t + 1.0), t * STRETCH);
   let dir = normalize(vec3f(p.x, p.y - 0.13, 0.95));
   let sun_dir = normalize(vec3f(0.82, params.sun, 0.5));
+  let toward_eye = vec2f(select(1.0, -1.0, dir.x > 0.0), -1.0);
+  let dither = grain(px, 0.012);
 
   let top = params.height * 1.2;
+  if (dir.y >= 0.0 && eye.y > top) { return vec4f(sky(dir, sun_dir) + dither, 1.0); }
+  // Everything at FAR has dissolved into this, so a ray that runs out of range shows no seam.
+  let air = sky(vec3f(dir.x, 0.0, dir.z), sun_dir);
+
   var dist = 0.2;
-  var last = 0.2;
+  if (eye.y > top) { dist = max(dist, (eye.y - top) / -dir.y); }
+  // A step of gap * stride cannot pass through a slip face head on.
+  let stride = 1.0 / (0.3 + 5.6 * params.height / params.spacing);
+  // Radians per pixel, to measure how closely a ray clears a crest.
+  let pixel = 1.0 / (0.95 * frame.resolution.y);
+  var last = dist;
+  var prior = dist;
   var hit = false;
-  for (var i = 0; i < 72; i++) {
+  var before = 1e9;
+  // Closest pass over a crest on the way, in pixels, bracketed by the samples either side.
+  var graze = 1e9;
+  var graze_lo = 0.0;
+  var graze_hi = 0.0;
+  for (var i = 0; i < 56; i++) {
+    if (dist > FAR) { break; }
     let at = eye + dir * dist;
     if (dir.y >= 0.0 && at.y > top) { break; }
     let gap = at.y - ground(at.xz);
-    if (gap < 0.002 * dist) { hit = true; break; }
+    if (gap < 0.0) { hit = true; break; }
+    let clear = gap / (dist * pixel);
+    if (clear > before && before < graze) {
+      graze = before;
+      graze_lo = prior;
+      graze_hi = dist;
+    }
+    before = clear;
+    prior = last;
     last = dist;
-    dist += max(gap * 0.6, 0.012 * dist);
-    if (dist > 90.0) { break; }
-  }
-  let backdrop = sky(dir, sun_dir);
-  if (!hit) { return vec4f(backdrop + grain(px, 0.012), 1.0); }
-
-  // Tighten the hit so crest lines stay clean against what lies behind.
-  var lo = last;
-  var hi = dist;
-  for (var i = 0; i < 6; i++) {
-    let mid = 0.5 * (lo + hi);
-    let at = eye + dir * mid;
-    if (at.y < ground(at.xz)) { hi = mid; } else { lo = mid; }
-  }
-  dist = 0.5 * (lo + hi);
-  let at = eye + dir * dist;
-
-  let e = 0.01 + 0.002 * dist;
-  let slope = vec2f(
-    ground(at.xz + vec2f(e, 0.0)) - ground(at.xz - vec2f(e, 0.0)),
-    ground(at.xz + vec2f(0.0, e)) - ground(at.xz - vec2f(0.0, e)),
-  ) / (2.0 * e);
-
-  // Ripples tilt the normal only; they fade out before they reach pixel size.
-  let fine = params.ripples * (1.0 - smoothstep(2.5, 8.0, dist));
-  let phase = at.x * 27.0 + 2.2 * sin(TAU * at.z * 9.0 / STRETCH + at.x * 1.7) + TAU * at.z * 40.0 / STRETCH;
-  let n = normalize(vec3f(-slope.x + 0.11 * fine * cos(phase), 1.0, -slope.y + 0.05 * fine * cos(phase)));
-
-  var open = 1.0;
-  var s = 0.12;
-  for (var i = 0; i < 16; i++) {
-    let q = at + sun_dir * s;
-    open = min(open, clamp(0.5 + 9.0 * (q.y - ground(q.xz)) / s, 0.0, 1.0));
-    if (open <= 0.0 || q.y > top) { break; }
-    s *= 1.3;
+    // Out of steps means skimming just above the sand: draw the sand below.
+    if (i == 55) { hit = true; break; }
+    dist += gap * stride + 0.006 * dist;
   }
 
-  let light = smoothstep(0.0, 0.55, dot(n, sun_dir)) * open;
-  let skylight = 0.55 + 0.45 * n.y;
-  let low = clamp(at.y / max(params.height, 0.1), 0.0, 1.0);
-  var c = params.shade_tint * skylight * (0.72 + 0.28 * low);
-  c = mix(c, params.sand * (0.9 + 0.2 * low), light);
-
-  let far = 1.0 - exp(-max(dist - 4.0, 0.0) * 0.034);
-  let air = mix(params.haze, sky(vec3f(dir.x, 0.0, dir.z), sun_dir), 0.6);
-  c = mix(c, air, far);
-  return vec4f(c + grain(px, 0.012), 1.0);
+  var c = air;
+  if (hit) {
+    // Tighten the hit so crest lines stay clean against what lies behind.
+    var lo = last;
+    var hi = dist;
+    for (var i = 0; i < 5; i++) {
+      let mid = 0.5 * (lo + hi);
+      let at = eye + dir * mid;
+      if (at.y < ground(at.xz)) { hi = mid; } else { lo = mid; }
+    }
+    dist = 0.5 * (lo + hi);
+    let at = eye + dir * dist;
+    c = mix(sand_at(at.xz, dist, toward_eye, sun_dir), air, haze_at(dist));
+  } else if (dir.y >= 0.0) {
+    c = sky(dir, sun_dir);
+  }
+  // A ray that clears a crest by under a pixel takes a share of the crest's colour, which
+  // softens the silhouette. The samples straddle the closest pass, so narrow it down first.
+  if (graze < 4.0) {
+    for (var i = 0; i < 6; i++) {
+      let third = (graze_hi - graze_lo) / 3.0;
+      let a = eye + dir * (graze_lo + third);
+      let b = eye + dir * (graze_hi - third);
+      if ((a.y - ground(a.xz)) * (graze_hi - third) < (b.y - ground(b.xz)) * (graze_lo + third)) {
+        graze_hi -= third;
+      } else {
+        graze_lo += third;
+      }
+    }
+    let pass_dist = 0.5 * (graze_lo + graze_hi);
+    let over = eye + dir * pass_dist;
+    let cover = 1.0 - (over.y - ground(over.xz)) / (pass_dist * pixel);
+    if (cover > 0.0) {
+      // Step back toward the eye to land on the face of the crest that the eye sees.
+      let seen_dist = graze_lo - 0.05 - 0.02 * pass_dist;
+      let seen = eye + dir * seen_dist;
+      let crest = mix(sand_at(seen.xz, seen_dist, toward_eye, sun_dir), air, haze_at(seen_dist));
+      c = mix(c, crest, min(cover, 1.0));
+    }
+  }
+  return vec4f(c + dither, 1.0);
 }
 "),
     ("dot_grid", "// @shader name(\"Dot Grid\")
@@ -1232,19 +1358,20 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
 struct Params {
   // @range(0.05, 0.45) default(0.15) label(\"Dot size\")
   radius: f32,
-  // @range(8, 80) default(24) unit(\"px\")
+  // @range(8, 80) default(24) unit(\"px\") label(\"Spacing\")
   spacing: f32,
-  // @color default(#3b4252)
+  // @color default(#3b4252) label(\"Ink\")
   ink: vec3f,
-  // @color default(#eceff4)
+  // @color default(#eceff4) label(\"Paper\")
   paper: vec3f,
 }
 
 fn shade(uv: vec2f, px: vec2f) -> vec4f {
-  let cell = px / (params.spacing * frame.dpr);
+  // Centred, so the margin of clipped dots is the same on every side.
+  let cell = (px - 0.5 * frame.resolution) / (params.spacing * frame.dpr);
   let jitter = (hash22(floor(cell)) - 0.5) * 0.1;
   let d = length(fract(cell) - 0.5 - jitter);
-  let edge = 1.0 / (params.spacing * frame.dpr);
+  let edge = 0.6 / (params.spacing * frame.dpr);
   let dot_mask = 1.0 - smoothstep(params.radius - edge, params.radius + edge, d);
   return vec4f(mix(params.paper, params.ink, dot_mask), 1.0);
 }
@@ -1295,10 +1422,12 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     }
     let disc = 1.0 - smoothstep(r - soft, r + soft, d);
     // A real aperture leaves the edge of the disc a little brighter than its middle.
-    let rim = 0.75 + 0.25 * smoothstep(0.3, 1.0, d / r);
+    let rim = 0.62 + 0.38 * smoothstep(0.45, 1.0, d / r);
     let light = mix(params.warm, params.cool, step(0.6, h.y));
-    let level = params.brightness * (0.35 + 0.65 * h.x) * (0.85 + 0.15 * breath);
-    c = mix(c, light, disc * rim * level);
+    // Squaring the hash leaves a few bright discs among many faint ones.
+    let level = params.brightness * (0.22 + 0.78 * h.x * h.x) * (0.85 + 0.15 * breath);
+    // Screen blend: overlapping discs add up like light instead of averaging to a flat tone.
+    c += light * (1.0 - c) * disc * rim * level * 1.35;
   }
   c += grain(px, 0.012);
   return vec4f(c, 1.0);
@@ -1362,10 +1491,11 @@ fn street_map(q: vec2f, aa: f32, t: f32) -> vec3f {
   let width = vec2f(0.075) + 0.07 * avenue;
   let street = 1.0 - smoothstep(width - blur, width + blur, off);
   c = mix(c, params.road, max(street.x, street.y));
-  let dash = vec2f(
-    avenue.x * step(0.5, fract(g.y * 5.0)),
-    avenue.y * step(0.5, fract(g.x * 5.0)),
-  ) * (1.0 - smoothstep(vec2f(0.012), vec2f(0.012 + blur), off));
+  // Dashes fill the second half of each fifth of a block, with ends a pixel soft.
+  let end_blur = 5.0 * blur;
+  let along = abs(fract(g.yx * 5.0) - 0.75);
+  let dash = avenue * (1.0 - smoothstep(vec2f(0.25 - end_blur), vec2f(0.25 + end_blur), along))
+    * (1.0 - smoothstep(vec2f(0.012), vec2f(0.012 + blur), off));
   c = mix(c, params.paper, max(dash.x * (1.0 - street.y), dash.y * (1.0 - street.x)));
 
   let bank = q.y - 0.17 * sin(q.x * 3.3 + 0.6) + 0.24 * q.x + 0.08;
@@ -1672,7 +1802,7 @@ struct Params {
 
 const RADIUS = 0.29;
 const EYE = 4.0;
-const SAMPLES = 18;
+const SAMPLES = 14;
 
 // World to the ball's own frame: a fixed tilt, then one whole turn per period.
 fn to_ball(v: vec3f, spin: vec2f) -> vec3f {
@@ -1706,14 +1836,20 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   if off_axis < reach * reach {
     let spin = vec2f(cos(TAU * t), sin(TAU * t));
 
-    // The pointer picks the point of the ball under it; past the edge it stays near the limb.
-    var aim = aspect_uv(frame.pointer * frame.resolution) / (RADIUS * 1.1);
-    let far = length(aim);
-    if far > 0.95 {
-      aim *= 0.95 / far;
+    // The pointer picks the point under it on a sphere at mid-blade height, found along the
+    // pointer's own view ray so the tuft sits exactly under the cursor. Past the edge the ray's
+    // closest point is pulled in, so the tuft stays near the limb.
+    let tuft_radius = RADIUS + 0.5 * params.blade_length;
+    let pointer_rd = normalize(vec3f(aspect_uv(frame.pointer * frame.resolution), EYE));
+    var nearest = ro - pointer_rd * dot(ro, pointer_rd);
+    let miss = length(nearest);
+    let limb = 0.95 * tuft_radius;
+    if miss > limb {
+      nearest *= limb / miss;
     }
+    let aim = (nearest - pointer_rd * sqrt(tuft_radius * tuft_radius - dot(nearest, nearest))) / tuft_radius;
     // The field vanishes at this direction and at its antipode: the two cowlicks.
-    let pole = to_ball(vec3f(aim, -sqrt(1.0 - dot(aim, aim))), spin);
+    let pole = to_ball(aim, spin);
 
     let key = normalize(vec3f(-0.6, 0.65, -0.45));
     let cells = params.density;
@@ -1880,8 +2016,13 @@ struct Params {
   speed: u32,
 }
 
-// The undistorted scene: what a ray would see at `s` with no hole in the way.
-fn scene(s: vec2f, t: f32) -> vec3f {
+// Where the rings are centred. Off the middle of the view, so the hole bends them even
+// when the pointer rests at the centre.
+const RING_CENTRE = vec2f(0.3, 0.1);
+
+// The undistorted scene: what a ray would see at `s` with no hole in the way. `squeeze` is
+// how many times the lens has shrunk the scene here; detail fades as it nears pixel size.
+fn scene(s: vec2f, t: f32, squeeze: f32) -> vec3f {
   let horizon = -0.08;
   var col = params.sky * (1.0 + 0.8 * exp(-9.0 * abs(s.y - horizon)));
 
@@ -1890,7 +2031,7 @@ fn scene(s: vec2f, t: f32) -> vec3f {
     // The checker repeats every 2 cells, so an even shift per period is seamless.
     let cell = vec2f(s.x * depth * 3.0, depth * 3.0 + 2.0 * t);
     // Fade to the mean tone before cells get smaller than pixels.
-    let footprint = 3.0 * depth * depth / (0.55 * min(frame.resolution.x, frame.resolution.y));
+    let footprint = squeeze * 3.0 * depth * depth / (0.55 * min(frame.resolution.x, frame.resolution.y));
     let contrast = 1.0 - smoothstep(0.15, 0.7, footprint);
     let wave = sin(PI * cell.x) * sin(PI * cell.y);
     let check = 0.5 + 0.5 * contrast * clamp(wave * 6.0, -1.0, 1.0);
@@ -1901,16 +2042,20 @@ fn scene(s: vec2f, t: f32) -> vec3f {
     let h = hash22(id);
     let at = fract(s * 38.0) - 0.2 - 0.6 * h;
     let star = step(0.93, hash12(id + 71.0)) * (1.0 - smoothstep(0.04, 0.16, length(at)));
-    col += vec3f(0.8, 0.85, 1.0) * star * (0.35 + 0.65 * h.x);
+    col += vec3f(0.8, 0.85, 1.0) * star * (0.35 + 0.65 * h.x) / squeeze;
   }
 
-  let r = length(s);
+  let r = length(s - RING_CENTRE);
   let phase = fract(r * params.density - t);
   let off = abs(phase - 0.5) / params.density;
-  let line = 1.0 - smoothstep(0.004, 0.011, off);
+  // A squeezed line widens to stay a pixel across and dims to match, then melts into an
+  // even glow of the same mean brightness once neighbouring rings would touch.
+  let blur = (squeeze - 1.0) / min(frame.resolution.x, frame.resolution.y);
+  let line = (1.0 - smoothstep(0.004, 0.011 + blur, off)) * 0.011 / (0.011 + blur);
   let bloom = exp(-off * 90.0);
+  let crowded = smoothstep(0.15, 0.5, blur * params.density);
   let fade = smoothstep(0.04, 0.14, r) * exp(-1.1 * r);
-  col += params.rings * (1.1 * line + 0.3 * bloom) * fade;
+  col += params.rings * mix(1.1 * line + 0.3 * bloom, 0.023 * params.density, crowded) * fade;
   return col;
 }
 
@@ -1927,7 +2072,10 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   // Point-mass pull of einstein^2 / r, faded with distance so the far scene stays straight.
   let reach = 3.0 * einstein;
   let pull = einstein * einstein / (r * r) / (1.0 + r * r / (reach * reach));
-  var col = scene(p - d * pull, t);
+  // Radial stretch of the lens map r -> r * (1 - pull), the most it shrinks the scene.
+  let span = reach * reach + r * r;
+  let squeeze = 1.0 + einstein * einstein * reach * reach * (reach * reach + 3.0 * r * r) / (r * r * span * span);
+  var col = scene(p - d * pull, t, squeeze);
   // Light piles up near the Einstein radius and is swallowed close to the hole, which also
   // hides the aliasing where the image is compressed hardest.
   col *= 1.0 + 0.3 * exp(-abs(r - einstein) * 28.0);
@@ -1968,9 +2116,9 @@ struct Params {
   // @color default(#070b1a) label(\"Fog\")
   fog: vec3f,
   // Capped so the camera at full sway never enters a wall.
-  // @range(-0.4, 0.6) default(0.15) label(\"Wall thickness\")
+  // @range(-0.4, 0.6) default(-0.3) label(\"Wall thickness\")
   thickness: f32,
-  // @range(0.05, 0.4) default(0.16) label(\"Fog density\")
+  // @range(0.05, 0.4) default(0.11) label(\"Fog density\")
   density: f32,
   // @range(0.02, 0.3) default(0.09) label(\"Vein width\")
   vein: f32,
@@ -1997,6 +2145,7 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   var dist = 0.05;
   var halo = 0.0;
   var hit = false;
+  var steps = 0.0;
   for (var i = 0; i < 60; i++) {
     let q = ro + rd * dist;
     // The field's gradient reaches about 1.7, so scale it down to a safe step.
@@ -2007,6 +2156,7 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     }
     halo += exp(-6.0 * d) * exp(-params.density * dist);
     dist += d;
+    steps += 1.0;
     if (dist > 24.0) {
       break;
     }
@@ -2024,8 +2174,14 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     let line = 1.0 - smoothstep(params.vein * 0.5, params.vein * 1.8, seam);
     // Integer multiples of z and t keep the travelling pulse periodic.
     let pulse = 0.65 + 0.35 * cos(q.z * 2.0 + q.x + q.y - 3.0 * TAU * t);
-    let surface = params.rock * (0.15 + 0.85 * facing * facing)
-      + params.glow * (0.25 * pow(1.0 - facing, 3.0) + params.strength * line * pulse);
+    // A fixed key light from above models the tubes; the headlight term alone lit every
+    // wall the same flat tone.
+    let key = 0.5 + 0.5 * dot(n, normalize(vec3f(0.35, 0.8, -0.45)));
+    // Rays that crawled along a wall took many steps, which marks creases and grazing rims.
+    let crease = 1.0 - steps / 60.0;
+    let lit = (0.12 + 0.55 * facing * facing + 1.1 * key * key) * crease;
+    let surface = params.rock * lit
+      + params.glow * (0.3 * pow(1.0 - facing, 3.0) + params.strength * line * pulse);
     col = mix(params.fog, surface, haze);
   }
   col += params.glow * params.strength * halo * 0.018;
@@ -2048,11 +2204,11 @@ struct Params {
   yellow: vec3f,
   // @range(5, 20) default(8) unit(\"px\") label(\"Dot pitch\")
   pitch: f32,
-  // @range(0.2, 1) default(0.72) label(\"Ink coverage\")
+  // @range(0.2, 1) default(0.66) label(\"Ink coverage\")
   coverage: f32,
-  // @range(1, 8) default(3.5) label(\"Wave scale\")
+  // @range(1, 8) default(2.6) label(\"Wave scale\")
   scale: f32,
-  // @range(0, 1) default(0.35) label(\"Key black\")
+  // @range(0, 1) default(0.18) label(\"Key black\")
   black: f32,
   // Whole cycles per 8 s period, so every value loops without a seam.
   // @range(1, 3) default(1) label(\"Speed\")
@@ -2485,7 +2641,7 @@ struct Params {
   bell: vec3f,
   // @color default(#d46bff) label(\"Core\")
   core: vec3f,
-  // @range(1, 5) default(4) @int label(\"Jellyfish\")
+  // @range(1, 5) default(5) @int label(\"Jellyfish\")
   count: u32,
   // @range(0.6, 1.4) default(1) label(\"Size\")
   size: f32,
@@ -2497,13 +2653,14 @@ struct Params {
   motes: f32,
 }
 
-// x, y at frame 0 and scale.
+// x, share of the upward trip done at frame 0 (0.5 is mid-view), and scale. The trips are
+// staggered so that with all five, at least two bells are in view at every moment.
 fn place(i: u32) -> vec3f {
-  if (i == 0u) { return vec3f(-0.2, 0.16, 1.15); }
-  if (i == 1u) { return vec3f(0.43, -0.04, 0.82); }
-  if (i == 2u) { return vec3f(-0.62, -0.12, 0.56); }
-  if (i == 3u) { return vec3f(0.68, 0.3, 0.42); }
-  return vec3f(0.12, -0.3, 0.62);
+  if (i == 0u) { return vec3f(-0.2, 0.56, 1.15); }
+  if (i == 1u) { return vec3f(0.43, 0.4, 0.82); }
+  if (i == 2u) { return vec3f(-0.6, 0.85, 0.7); }
+  if (i == 3u) { return vec3f(0.68, 0.62, 0.42); }
+  return vec3f(0.1, 0.1, 0.92);
 }
 
 // One jellyfish in its own units, bell centred at the origin. Returns added light.
@@ -2591,7 +2748,7 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     let seed = f32(i) * 1.7;
     // One trip per period, wrapping while fully outside the view.
     let span = 0.5 + scale * (0.25 + 0.5 * params.reach);
-    let y = fract((at.y + span) / (2.0 * span) + t) * 2.0 * span - span;
+    let y = fract(at.y + t) * 2.0 * span - span;
     let beat = TAU * fract(t * f32(6u + i % 3u)) + seed * 2.0 + 0.6;
     let sway = 0.035 * (sin(TAU * t + seed) - sin(seed));
     let centre = vec2f(at.x + sway, y + 0.018 * sin(beat - 1.2));
@@ -2651,7 +2808,9 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     n = i + 1;
   }
 
-  var col = mix(params.deep, params.field, 0.45 * smoothstep(0.0, 0.5, sqrt(trap)));
+  let outline = mix(params.edge, params.spark, 0.5);
+  let inside = mix(params.deep, params.field, 0.45 * smoothstep(0.0, 0.5, sqrt(trap)));
+  var col = inside;
   if (m2 > 256.0) {
     // Distance to the set, in pixels: colouring by it keeps the filaments from aliasing.
     let dist = 0.25 * sqrt(m2 / max(dot(dz, dz), 1e-12)) * log(m2);
@@ -2661,11 +2820,14 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     // Bands fade where they would be finer than a pixel.
     let calm = smoothstep(1.0, 6.0, dpx);
     col = mix(params.deep, params.field, exp(-dpx * 0.028));
-    col = mix(col, params.edge, exp(-dpx * 0.13));
-    col = mix(col, params.spark, exp(-dpx * 0.7));
+    col = mix(col, params.edge, exp(-dpx * 0.2));
+    col = mix(col, params.spark, 0.9 * exp(-dpx * 1.1));
     col *= 1.0 + params.bands * calm * (ring - 0.5) * 0.45;
     // Unresolved boundary pixels share one tone so the outline stays crisp.
-    col = mix(mix(params.edge, params.spark, 0.5), col, smoothstep(0.0, 0.5, dpx));
+    col = mix(outline, col, smoothstep(0.0, 0.5, dpx));
+    // Slow escapers shade into the interior tone. Without this a dust set flickers
+    // between outline and interior from one pixel to the next.
+    col = mix(col, inside, smoothstep(0.35, 1.0, smooth_n / params.detail));
   }
   col += grain(px, 0.012);
   return vec4f(clamp(col, vec3f(0.0), vec3f(1.0)), 1.0);
@@ -2701,6 +2863,7 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let base = floor(u / vec2f(1.0, row_h));
 
   var best = -1.0;
+  var under = -1.0;
   var height = 0.0;
   var across = 0.0;
   var along = 0.0;
@@ -2724,18 +2887,24 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
         // The upper end of each leg tucks under the stitch above.
         let z = h - 0.45 * a;
         if (z > best) {
+          under = best;
           best = z;
           height = h;
           across = e.y;
           along = a;
           yarn = cell * 2.0 + vec2f(side, 0.0);
+        } else {
+          under = max(under, z);
         }
       }
     }
   }
 
   let gap = params.wool * 0.3;
-  let lit = 0.78 + params.depth * (0.55 * height - 0.33 - 0.2 * across - 0.22 * along);
+  // Where one strand barely clears the one beneath it the two meet in a crease; shading it
+  // is what separates the legs of a stitch, since overlapping strands leave no gap there.
+  let crease = 1.0 - smoothstep(0.0, 0.42, best - under);
+  let lit = 0.84 + params.depth * (0.55 * height - 0.33 - 0.2 * across - 0.22 * along - 0.4 * crease);
   let ply = sin(along * 17.0 + across * 3.4) * 0.11 * params.twist;
   let fleck = (vnoise(u * 9.0 + yarn * 3.7) - 0.5) * 0.45 * params.heather;
   let hair = (vnoise(vec2f(u.x * 21.0 + u.y * 9.0, u.y * 6.0)) - 0.5) * 0.2 * params.fuzz;
@@ -2770,21 +2939,24 @@ struct Params {
 fn height(q: vec2f) -> f32 {
   let id = floor(q);
   let f = abs(fract(q) - 0.5);
-  let slab = 0.07 * clamp((0.485 - max(f.x, f.y)) / 0.045, 0.0, 1.0);
+  // No bevel is narrower than two pixels, so the carved edges do not stair-step.
+  let fine = 2.0 * params.tiles / min(frame.resolution.x, frame.resolution.y);
+  let narrow = max(0.035, fine);
+  let slab = 0.07 * clamp((0.485 - max(f.x, f.y)) / max(0.045, fine), 0.0, 1.0);
   let diag = (f.x + f.y) * 0.7071;
   let r = length(f);
   var motif = 0.0;
   if ((i32(id.x) + i32(id.y)) & 1) == 0 {
     // Eight-point star with a sunk eye and a boss inside it.
     let star = min(max(f.x, f.y) - 0.27, diag - 0.27);
-    motif = 0.13 * clamp(-star / 0.07, 0.0, 1.0)
-      - 0.08 * clamp((0.15 - r) / 0.035, 0.0, 1.0)
+    motif = 0.13 * clamp(-star / max(0.07, fine), 0.0, 1.0)
+      - 0.08 * clamp((0.15 - r) / narrow, 0.0, 1.0)
       + 0.1 * sqrt(max(1.0 - r * r / 0.0064, 0.0));
   } else {
     // Stepped diamond pyramid.
     let d = f.x + f.y;
-    motif = 0.06 * clamp((0.44 - d) / 0.035, 0.0, 1.0)
-      + 0.06 * clamp((0.31 - d) / 0.035, 0.0, 1.0)
+    motif = 0.06 * clamp((0.44 - d) / narrow, 0.0, 1.0)
+      + 0.06 * clamp((0.31 - d) / narrow, 0.0, 1.0)
       + 0.12 * clamp((0.18 - d) / 0.16, 0.0, 1.0);
   }
   return (slab + motif) * params.relief;
@@ -2794,12 +2966,10 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let t = fract(frame.time / 6.0);
   let p = aspect_uv(px);
   let q = p * params.tiles;
-  let e = 0.012;
+  // Half a pixel, and never finer than the carving's own detail.
+  let e = max(0.012, 0.5 * params.tiles / min(frame.resolution.x, frame.resolution.y));
   let h = height(q);
-  let slope = vec2f(
-    height(q + vec2f(e, 0.0)) - height(q - vec2f(e, 0.0)),
-    height(q + vec2f(0.0, e)) - height(q - vec2f(0.0, e)),
-  ) / (2.0 * e);
+  let slope = vec2f(height(q + vec2f(e, 0.0)) - h, height(q + vec2f(0.0, e)) - h) / e;
   let n = normalize(vec3f(-slope, 1.0));
 
   let sway = params.flicker * 0.02 * vec2f(sin(TAU * 2.0 * t), sin(TAU * 3.0 * t + 1.0));
@@ -2813,11 +2983,12 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let dir = to_light.xy / run;
   let climb = to_light.z / run;
   var shadow = 1.0;
-  for (var i = 1; i <= 14; i++) {
-    let s = 0.04 * f32(i);
-    if s > run { break; }
+  for (var i = 1; i <= 10; i++) {
+    let s = 0.055 * f32(i);
+    // Nothing on the wall stands taller than 0.3 of the relief.
+    if s > run || h + climb * s > 0.3 * params.relief { break; }
     let gap = h + climb * s - height(q + dir * s);
-    shadow = min(shadow, clamp(1.0 + gap / (0.12 * s), 0.0, 1.0));
+    shadow = min(shadow, clamp(1.0 + gap / (0.22 * s), 0.0, 1.0));
   }
 
   let dist = length(to_light) / params.tiles / params.reach;
@@ -2825,13 +2996,14 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let half_way = normalize(l + vec3f(0.0, 0.0, 1.0));
   let spec = 0.18 * pow(max(dot(n, half_way), 0.0), 30.0);
   let cell = floor(q);
-  let mottle = 0.86 + 0.2 * hash12(cell + 71.0) + 0.16 * (fbm(q * 7.0, 3) - 0.5);
+  let mottle = 0.78 + 0.2 * hash12(cell + 71.0) + 0.14 * (vnoise(q * 7.0) - 0.5) + 0.08 * (vnoise(q * 19.0 + 3.0) - 0.5);
   let occlusion = 0.6 + 0.4 * clamp(h / (0.2 * params.relief), 0.0, 1.0);
 
   let albedo = srgb_to_linear(params.stone) * mottle;
   let warm = srgb_to_linear(params.lamp);
-  let direct = warm * falloff * shadow * (albedo * max(dot(n, l), 0.0) * 3.2 + spec);
-  let ambient = albedo * vec3f(0.035, 0.045, 0.075) * occlusion;
+  let direct = warm * falloff * shadow * (albedo * max(dot(n, l) * 0.8 + 0.2, 0.0) * 3.2 + spec);
+  // Lamplight bounced off the room keeps the shadowed faces warm instead of black.
+  let ambient = albedo * (vec3f(0.035, 0.045, 0.075) + warm * falloff * 0.22) * occlusion;
   let lit = direct + ambient;
   let toned = lit / (1.0 + 0.25 * lit);
   return vec4f(linear_to_srgb(toned) + grain(px, 0.015), 1.0);
@@ -3099,6 +3271,16 @@ fn storm(p: vec2f, target_pos: vec2f, t: f32) -> vec4f {
       let window = 1.0 - smoothstep(0.82 * slot_len, slot_len, into);
       let dim = select(1.0, 0.75, i > 0);
       let lit = strike(x, lead, pace(slot_len), key + vec2f(100.0, 0.0)) * vec4f(vec3f(window * dim), 1.0);
+      // Once the strokes have died only the beaded afterglow is left, and it hugs the trunk.
+      // The trunk strays at most 0.34 * jag path lengths from the straight line, so pixels
+      // beyond that skip the path entirely.
+      let orb = vec2f(0.0, ORB_Y);
+      let span = target_pos - orb;
+      let h = clamp(dot(p - orb, span) / max(dot(span, span), 0.000001), 0.0, 1.0);
+      let spent = lit.x < 0.004 && lit.y < 0.01 && lit.w > 1.5;
+      if spent && length(p - orb - span * h) > 0.34 * params.jag * length(span) + 0.03 {
+        continue;
+      }
       light += vec4f(bolt(p, target_pos, key, lit), lit.x);
     }
   }
@@ -3274,6 +3456,11 @@ struct Params {
   speed: u32,
 }
 
+// The mesh is a grid turned away from the view axis so its rows do not read as stripes.
+const TURN: f32 = 0.5;
+// Distance at which the sea has fully faded into the horizon haze.
+const FAR: f32 = 46.0;
+
 // Height of one mesh vertex. Every wave turns a whole number of cycles per period.
 fn vertex_height(g: vec2f, time: f32) -> f32 {
   let w = g * params.facet;
@@ -3294,6 +3481,38 @@ fn sky(d: vec3f, sun_dir: vec3f) -> vec3f {
   return c;
 }
 
+// A facet with this normal, seen along rd at distance t, with the far sea fading into haze.
+fn facet_colour(normal: vec3f, crest: f32, t: f32, rd: vec3f, sun_dir: vec3f) -> vec3f {
+  // Facets smaller than a few pixels flatten out so the far sea does not sparkle.
+  let flatten = smoothstep(8.0, 28.0, t);
+  let n = normalize(mix(normal, vec3f(0.0, 1.0, 0.0), flatten));
+  var r = reflect(rd, n);
+  r.y = abs(r.y);
+  let fresnel = 0.05 + 0.75 * pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 4.0);
+  let body = params.sea * (0.55 + 0.7 * max(dot(n, sun_dir), 0.0) + 0.5 * max(crest, 0.0));
+  var water = mix(body, sky(r, sun_dir), fresnel);
+  // The glitter path: facets whose mirror direction lies near the sun.
+  let toward = max(dot(normalize(r.xz), normalize(sun_dir.xz)), 0.0);
+  let lift = 1.0 - smoothstep(0.02, 0.3, abs(r.y - sun_dir.y));
+  water += params.sun * (0.6 * pow(toward, 90.0) * lift + 0.4 * pow(max(dot(r, sun_dir), 0.0), 40.0));
+  let far = sky(normalize(vec3f(rd.x, 0.004, rd.z)), sun_dir);
+  return mix(water, far, smoothstep(9.0, FAR, t));
+}
+
+// Normal of a facet from its height slope per cell, turned back from the mesh frame.
+fn facet_normal(slope: vec2f) -> vec3f {
+  let g = rot2(slope / params.facet, -TURN);
+  return normalize(vec3f(-g.x, 1.0, -g.y));
+}
+
+// How much of a pixel a facet edge covers when the ray clears it by `gap` at distance t.
+// `ray` and `edge` are in the mesh frame; the result is 1 on the edge and 0 a pixel away.
+fn edge_cover(gap: f32, t: f32, ray: vec3f, edge: vec3f, pixel: f32) -> f32 {
+  let c = cross(ray, edge);
+  // The floor stops an edge that runs almost along the ray from reaching past its own ends.
+  return clamp(1.0 - gap * max(abs(c.y) / length(c), 0.3) / (t * pixel), 0.0, 1.0);
+}
+
 fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let time = fract(frame.time / 8.0 * f32(params.speed));
   let p = aspect_uv(px);
@@ -3306,69 +3525,135 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   col = mix(col, mix(params.sun, vec3f(1.0), 0.5), disc);
 
   if (rd.y < 0.0) {
-    // The mesh is a grid turned away from the view axis so its rows do not read as stripes.
-    // The ray walks it cell by cell and intersects the two triangles of each.
-    let turn = 0.5;
+    // The ray walks the mesh cell by cell. Each cell is two triangles split along the diagonal
+    // from (1, 0) to (0, 1); `gap` is the ray's height above the mesh at the last edge it crossed.
     let o = vec2f(0.37, 0.61);
-    let d = rot2(rd.xz, turn) / params.facet;
-    let top = 1.45 * params.height;
-    let start = max((eye - top) / -rd.y, 0.0);
+    let turned = rot2(rd.xz, TURN);
+    let d = turned / params.facet;
+    let ray = vec3f(turned.x, rd.y, turned.y);
+    let size = params.facet;
+    let start = (eye - 1.15 * params.height) / -rd.y;
     var cell = floor(o + d * start);
     let dir = select(vec2f(-1.0), vec2f(1.0), d >= vec2f(0.0));
     let inv = 1.0 / max(abs(d), vec2f(0.00001));
     var next = (cell + max(dir, vec2f(0.0)) - o) * dir * inv;
     var enter = start;
-    var t = eye / -rd.y;
+    var t = max(eye / -rd.y, start);
     var normal = vec3f(0.0, 1.0, 0.0);
     var crest = 0.0;
+    // The nearest miss: the facet whose far edge the ray cleared by the smallest share of a pixel.
+    var near_cover = 0.0;
+    var near_normal = vec3f(0.0, 1.0, 0.0);
+    var near_crest = 0.0;
+    var near_t = 1.0;
+    var h00 = vertex_height(cell, time);
+    var h10 = vertex_height(cell + vec2f(1.0, 0.0), time);
+    var h01 = vertex_height(cell + vec2f(0.0, 1.0), time);
+    var h11 = vertex_height(cell + vec2f(1.0, 1.0), time);
+    var gap = -1.0;
     for (var i = 0; i < 72; i++) {
-      if (enter > 55.0) { break; }
+      if (enter > FAR) { break; }
       let leave = min(next.x, next.y);
-      let h00 = vertex_height(cell, time);
-      let h10 = vertex_height(cell + vec2f(1.0, 0.0), time);
-      let h01 = vertex_height(cell + vec2f(0.0, 1.0), time);
-      let h11 = vertex_height(cell + vec2f(1.0, 1.0), time);
       let local = o - cell;
-      var found = false;
-      for (var k = 0; k < 2; k++) {
-        // Height over this half of the cell is base + slope . local.
-        var base = h00;
-        var slope = vec2f(h10 - h00, h01 - h00);
-        if (k == 1) {
-          slope = vec2f(h11 - h01, h11 - h10);
-          base = h11 - slope.x - slope.y;
-        }
-        let hit = (base + dot(slope, local) - eye) / (rd.y - dot(slope, d));
-        if (hit < enter - 0.001 || hit > leave + 0.001 || (found && hit > t)) { continue; }
-        let at = local + d * hit;
-        if ((at.x + at.y > 1.0) != (k == 1)) { continue; }
-        found = true;
-        t = hit;
-        let g = rot2(slope / params.facet, -turn);
-        normal = normalize(vec3f(-g.x, 1.0, -g.y));
-        crest = (h00 + h10 + h01 + h11) * 0.25;
+      let lower = vec2f(h10 - h00, h01 - h00);
+      let upper = vec2f(h11 - h01, h11 - h10);
+      let lower_base = h00;
+      let upper_base = h11 - upper.x - upper.y;
+      let mean = (h00 + h10 + h01 + h11) * 0.25;
+
+      // The triangle the ray enters first, and where it crosses the diagonal into the other.
+      let at = local + d * enter;
+      let starts_upper = at.x + at.y > 1.0;
+      var slope = select(lower, upper, starts_upper);
+      var base = select(lower_base, upper_base, starts_upper);
+      if (gap < 0.0) {
+        gap = eye + rd.y * enter - base - dot(slope, at);
       }
-      if (found) { break; }
+      let along = d.x + d.y;
+      var split = leave;
+      if (abs(along) > 0.00001) {
+        let s = (1.0 - local.x - local.y) / along;
+        if (s > enter && s < leave) { split = s; }
+      }
+      let crosses = split < leave;
+      var after = eye + rd.y * split - base - dot(slope, local + d * split);
+      if (after < 0.0) {
+        t = mix(enter, split, gap / (gap - after));
+        normal = facet_normal(slope);
+        crest = mean;
+        break;
+      }
+
+      // Leaving through the left or right side crosses an edge that runs along the mesh's y.
+      let side = next.x < next.y;
+      var rim = vec3f(size, select(h10 - h00, h11 - h01, dir.y > 0.0), 0.0);
+      if (side) {
+        rim = vec3f(0.0, select(h01 - h00, h11 - h10, dir.x > 0.0), size);
+      }
+      if (crosses) {
+        let cover = edge_cover(after, split, ray, vec3f(-size, h01 - h10, size), pixel);
+        if (cover > near_cover) {
+          near_cover = cover;
+          near_normal = facet_normal(slope);
+          near_crest = mean;
+          near_t = split;
+        }
+        gap = after;
+        slope = select(upper, lower, starts_upper);
+        base = select(upper_base, lower_base, starts_upper);
+        after = eye + rd.y * leave - base - dot(slope, local + d * leave);
+        if (after < 0.0) {
+          t = mix(split, leave, gap / (gap - after));
+          normal = facet_normal(slope);
+          crest = mean;
+          break;
+        }
+      }
+      let cover = edge_cover(after, leave, ray, rim, pixel);
+      if (cover > near_cover) {
+        near_cover = cover;
+        near_normal = facet_normal(slope);
+        near_crest = mean;
+        near_t = leave;
+      }
+      gap = after;
       enter = leave;
-      if (next.x < next.y) { next.x += inv.x; cell.x += dir.x; }
-      else { next.y += inv.y; cell.y += dir.y; }
+
+      // Neighbouring cells share two corners, so each step computes only the two new ones.
+      if (side) {
+        next.x += inv.x;
+        cell.x += dir.x;
+        if (dir.x > 0.0) {
+          h00 = h10;
+          h01 = h11;
+          h10 = vertex_height(cell + vec2f(1.0, 0.0), time);
+          h11 = vertex_height(cell + vec2f(1.0, 1.0), time);
+        } else {
+          h10 = h00;
+          h11 = h01;
+          h00 = vertex_height(cell, time);
+          h01 = vertex_height(cell + vec2f(0.0, 1.0), time);
+        }
+      } else {
+        next.y += inv.y;
+        cell.y += dir.y;
+        if (dir.y > 0.0) {
+          h00 = h01;
+          h10 = h11;
+          h01 = vertex_height(cell + vec2f(0.0, 1.0), time);
+          h11 = vertex_height(cell + vec2f(1.0, 1.0), time);
+        } else {
+          h01 = h00;
+          h11 = h10;
+          h00 = vertex_height(cell, time);
+          h10 = vertex_height(cell + vec2f(1.0, 0.0), time);
+        }
+      }
     }
-    // Facets smaller than a few pixels flatten out so the far sea does not sparkle.
-    let flatten = smoothstep(8.0, 28.0, t);
-    let n = normalize(mix(normal, vec3f(0.0, 1.0, 0.0), flatten));
-    var r = reflect(rd, n);
-    r.y = abs(r.y);
-    let fresnel = 0.05 + 0.75 * pow(1.0 - clamp(dot(n, -rd), 0.0, 1.0), 4.0);
-    let body = params.sea * (0.55 + 0.7 * max(dot(n, sun_dir), 0.0) + 0.5 * max(crest, 0.0));
-    var water = mix(body, sky(r, sun_dir), fresnel);
-    // The glitter path: facets whose mirror direction lies near the sun.
-    let toward = max(dot(normalize(r.xz), normalize(sun_dir.xz)), 0.0);
-    let lift = 1.0 - smoothstep(0.02, 0.3, abs(r.y - sun_dir.y));
-    water += params.sun * (0.6 * pow(toward, 90.0) * lift + 0.4 * pow(max(dot(r, sun_dir), 0.0), 40.0));
-    let haze = smoothstep(9.0, 46.0, t);
-    let far = sky(normalize(vec3f(rd.x, 0.004, rd.z)), sun_dir);
-    col = mix(water, far, haze);
-  }
+    col = facet_colour(normal, crest, t, rd, sun_dir);
+    if (near_cover > 0.0) {
+      col = mix(col, facet_colour(near_normal, near_crest, near_t, rd, sun_dir), near_cover);
+    }  }
   col += vec3f(grain(px, 0.012));
   return vec4f(clamp(col, vec3f(0.0), vec3f(1.0)), 1.0);
 }
@@ -3391,7 +3676,7 @@ struct Params {
   gilding: f32,
   // @range(0, 1) default(0.5) label(\"Translucency\")
   depth: f32,
-  // @range(0, 64) default(7) @int label(\"Quarry block\")
+  // @range(0, 64) default(20) @int label(\"Quarry block\")
   block: f32,
 }
 
@@ -3459,7 +3744,7 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
 }
 "),
     ("maze_lines", "// @shader name(\"Maze Lines\") tags(animated)
-// @about(\"A maze draws itself outward from the centre, then a path traces its solution corner to corner.\")
+// @about(\"A maze grows outward from the centre, a path traces its solution corner to corner, and the walls draw back in.\")
 // @serum tier(useful) category(pattern) period(12)
 struct Params {
   // @color default(#f1ede4) label(\"Paper\")
@@ -3551,23 +3836,31 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let q = p / size + vec2f(grid) * 0.5;
   let edge = 1.0 / (short_side * size);
 
-  // Offset so frame 0 shows the finished maze with its solution.
-  let u = fract(frame.time / 12.0 + 0.8);
+  // The solved maze holds from 0.6 to 0.86 of the loop. The offset puts t = 0 and t = 1 s
+  // (the still and the golden frame) inside that hold.
+  let u = fract(frame.time / 12.0 + 0.7);
   let reach = length(vec2f(grid) * 0.5) + 3.0;
-  let front = smoothstep(0.0, 0.44, u) * reach;
-  let fade = 1.0 - smoothstep(0.93, 0.995, u);
+  // The walls retract to a few around the centre and grow back, so no frame is blank.
+  let growth = 1.0 - clamp(u / 0.3, 0.0, 1.0);
+  let regrown = 1.0 - growth * growth - smoothstep(0.9, 1.0, u);
+  let front = mix(4.2, reach, regrown);
+  let fade = 1.0 - smoothstep(0.86, 0.9, u);
 
   let v = vec2i(floor(q + 0.5));
   var d = wall(q, v, vec2i(1, 0), grid, root, front);
   d = min(d, wall(q, v - vec2i(1, 0), vec2i(1, 0), grid, root, front));
   d = min(d, wall(q, v, vec2i(0, 1), grid, root, front));
   d = min(d, wall(q, v - vec2i(0, 1), vec2i(0, 1), grid, root, front));
-  let line = 1.0 - smoothstep(params.weight - edge, params.weight + edge, d);
+  // The outer frame stays while the walls retract.
+  let half_grid = vec2f(grid) * 0.5;
+  let outside = abs(q - half_grid) - half_grid;
+  let frame_d = abs(length(max(outside, vec2f(0.0))) + min(max(outside.x, outside.y), 0.0));
+  let line = 1.0 - smoothstep(params.weight - edge, params.weight + edge, min(d, frame_d));
 
   let exit_cell = grid - 1;
   let first = root.x + root.y;
   let total = first + exit_cell.x - root.x + exit_cell.y - root.y;
-  let head = smoothstep(0.45, 0.73, u) * f32(total);
+  let head = smoothstep(0.33, 0.6, u) * f32(total);
   var way = 9.0;
   if (head > 0.0) {
     way = route(q, vec2i(0), root, 0.0, 1.0, head);
@@ -3576,12 +3869,12 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let thick = params.weight * 1.25;
   var mark = 1.0 - smoothstep(thick - edge, thick + edge, way);
   let ends = min(length(q - 0.5), length(q - vec2f(exit_cell) - 0.5));
-  let shown = smoothstep(0.4, 0.46, u);
+  let shown = smoothstep(0.29, 0.34, u);
   mark = max(mark, (1.0 - smoothstep(0.24 - edge, 0.24 + edge, ends)) * shown);
 
   var c = params.paper + grain(px, 0.012);
   c = mix(c, params.trace, mark * fade);
-  c = mix(c, params.ink, line * fade);
+  c = mix(c, params.ink, line);
   return vec4f(c, 1.0);
 }
 "),
@@ -3857,6 +4150,31 @@ fn open_sky(p: vec3f, n: vec3f, c: vec3f) -> f32 {
   return 1.0 - clamp(cover, 0.0, 1.0);
 }
 
+// Lays the sphere at `c` over `col`. `a` and `b` are the other two spheres, which shade it.
+// `pixel` is radians per pixel; the rim fades over one pixel instead of stepping.
+fn sphere_over(col: vec3f, ro: vec3f, rd: vec3f, c: vec3f, tint: vec3f, a: vec3f, b: vec3f, l: vec3f, pixel: f32) -> vec3f {
+  let to = c - ro;
+  let along = dot(to, rd);
+  let off = rd * along - to;
+  let miss = length(off);
+  let cover = clamp(0.5 + (params.size - miss) / (along * pixel), 0.0, 1.0);
+  if (cover <= 0.0) {
+    return col;
+  }
+  // A ray that just misses is shaded as the rim it passes.
+  let reach = min(miss, params.size);
+  let depth = sqrt(params.size * params.size - reach * reach);
+  let n = (off * (reach / max(miss, 0.00001)) - rd * depth) / params.size;
+  let pos = c + n * params.size;
+  let shadow = lit(pos, l, a) * lit(pos, l, b);
+  // The floor blocks the lower hemisphere of each sphere.
+  let sky = (0.55 + 0.45 * n.y) * open_sky(pos, n, a) * open_sky(pos, n, b);
+  let base = srgb_to_linear(tint);
+  // Light wraps a little past the terminator, which would otherwise show as a crease.
+  let wrap = clamp((dot(n, l) + 0.3) / 1.3, 0.0, 1.0);
+  return mix(col, base * (0.45 * sky + 0.75 * wrap * wrap * shadow), cover);
+}
+
 fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let p = aspect_uv(px);
   let ro = vec3f(0.0, 3.4, -5.2);
@@ -3864,81 +4182,56 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let right = vec3f(1.0, 0.0, 0.0);
   let up = cross(forward, right);
   let rd = normalize(forward * 1.7 + right * p.x + up * p.y);
+  let pixel = 1.0 / (1.7 * frame.resolution.y);
+  let l = normalize(vec3f(cos(params.light), 1.3, sin(params.light)));
 
   let c0 = center(0);
   let c1 = center(1);
   let c2 = center(2);
 
-  // The floor is intersected directly; only the spheres are marched.
-  var floor_t = 100.0;
-  if (rd.y < 0.0) {
-    floor_t = -ro.y / rd.y;
-  }
-  var t = 3.0;
-  var id = -1;
-  for (var i = 0; i < 48; i++) {
-    let q = ro + rd * t;
-    let d0 = length(q - c0);
-    let d1 = length(q - c1);
-    let d2 = length(q - c2);
-    let d = min(d0, min(d1, d2)) - params.size;
-    if (d < 0.002) {
-      id = 0;
-      if (d1 < d0 && d1 <= d2) {
-        id = 1;
-      } else if (d2 < d0 && d2 < d1) {
-        id = 2;
-      }
-      break;
-    }
-    t += d;
-    if (t > floor_t || t > 12.0) {
-      break;
-    }
-  }
-
-  let l = normalize(vec3f(cos(params.light), 1.3, sin(params.light)));
+  // Every shape is intersected directly, so there is no march.
   let backdrop = srgb_to_linear(params.ground);
-  var base = backdrop;
-  var n = vec3f(0.0, 1.0, 0.0);
-  var pos = ro + rd * floor_t;
-  var shadow = 1.0;
-  var sky = 1.0;
-  if (id >= 0) {
-    pos = ro + rd * t;
-    var c = c0;
-    base = srgb_to_linear(params.first);
-    if (id == 1) {
-      c = c1;
-      base = srgb_to_linear(params.second);
-    } else if (id == 2) {
-      c = c2;
-      base = srgb_to_linear(params.third);
-    }
-    n = normalize(pos - c);
-    // The floor blocks the lower hemisphere of each sphere.
-    sky = 0.55 + 0.45 * n.y;
-  }
-  if (id != 0) {
-    shadow *= lit(pos, l, c0);
-    sky *= open_sky(pos, n, c0);
-  }
-  if (id != 1) {
-    shadow *= lit(pos, l, c1);
-    sky *= open_sky(pos, n, c1);
-  }
-  if (id != 2) {
-    shadow *= lit(pos, l, c2);
-    sky *= open_sky(pos, n, c2);
+  var col = backdrop * 0.9;
+  if (rd.y < 0.0) {
+    let floor_t = -ro.y / rd.y;
+    let pos = ro + rd * floor_t;
+    let n = vec3f(0.0, 1.0, 0.0);
+    let shadow = lit(pos, l, c0) * lit(pos, l, c1) * lit(pos, l, c2);
+    let sky = open_sky(pos, n, c0) * open_sky(pos, n, c1) * open_sky(pos, n, c2);
+    // Far floor fades to the backdrop so there is no hard horizon.
+    col = mix(backdrop * (0.45 * sky + 0.65 * l.y * shadow), col, smoothstep(7.0, 16.0, floor_t));
   }
 
-  let diffuse = max(dot(n, l), 0.0) * shadow;
-  var col = base * (0.45 * sky + 0.65 * diffuse);
-  if (id < 0) {
-    // Far floor fades to the backdrop so there is no hard horizon.
-    let fade = smoothstep(7.0, 16.0, floor_t);
-    col = mix(col, backdrop * 0.9, fade);
+  // Farthest first. The centres share a height and the eye looks along +z, so z orders them.
+  if (c0.z >= c1.z && c0.z >= c2.z) {
+    col = sphere_over(col, ro, rd, c0, params.first, c1, c2, l, pixel);
+    if (c1.z >= c2.z) {
+      col = sphere_over(col, ro, rd, c1, params.second, c0, c2, l, pixel);
+      col = sphere_over(col, ro, rd, c2, params.third, c0, c1, l, pixel);
+    } else {
+      col = sphere_over(col, ro, rd, c2, params.third, c0, c1, l, pixel);
+      col = sphere_over(col, ro, rd, c1, params.second, c0, c2, l, pixel);
+    }
+  } else if (c1.z >= c2.z) {
+    col = sphere_over(col, ro, rd, c1, params.second, c0, c2, l, pixel);
+    if (c0.z >= c2.z) {
+      col = sphere_over(col, ro, rd, c0, params.first, c1, c2, l, pixel);
+      col = sphere_over(col, ro, rd, c2, params.third, c0, c1, l, pixel);
+    } else {
+      col = sphere_over(col, ro, rd, c2, params.third, c0, c1, l, pixel);
+      col = sphere_over(col, ro, rd, c0, params.first, c1, c2, l, pixel);
+    }
+  } else {
+    col = sphere_over(col, ro, rd, c2, params.third, c0, c1, l, pixel);
+    if (c0.z >= c1.z) {
+      col = sphere_over(col, ro, rd, c0, params.first, c1, c2, l, pixel);
+      col = sphere_over(col, ro, rd, c1, params.second, c0, c2, l, pixel);
+    } else {
+      col = sphere_over(col, ro, rd, c1, params.second, c0, c2, l, pixel);
+      col = sphere_over(col, ro, rd, c0, params.first, c1, c2, l, pixel);
+    }
   }
+
   col *= 1.0 - 0.18 * dot(p, p);
   let srgb = linear_to_srgb(clamp(col, vec3f(0.0), vec3f(1.0)));
   return vec4f(srgb + (ign(px) - 0.5) / 255.0, 1.0);
@@ -4092,13 +4385,13 @@ struct Params {
   glow: vec3f,
   // @color default(#ffd27a) label(\"Windows\")
   window: vec3f,
-  // @range(1, 5) default(4) @int label(\"Coarseness\")
+  // @range(1, 5) default(3) @int label(\"Coarseness\")
   coarseness: u32,
   // @range(0.1, 0.8) default(0.26) label(\"Focus size\")
   focus: f32,
-  // @range(3, 16) default(5) @int label(\"Colour steps\")
+  // @range(3, 16) default(8) @int label(\"Brightness steps\")
   steps: u32,
-  // @range(0, 1) default(0.8) label(\"Dither\")
+  // @range(0, 1) default(0.6) label(\"Dither\")
   dither: f32,
 }
 
@@ -4195,11 +4488,25 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     level -= 1u;
   }
 
-  var c = scene(aspect_uv(sample_px), t);
-  if level > 0u {
+  var c = vec3f(0.0);
+  if level == 0u {
+    c = scene(aspect_uv(sample_px), t);
+  } else {
+    // A block takes the mean of four taps; one tap at its centre makes lit windows flicker
+    // in and out as whole blocks.
+    for (var k = 0; k < 4; k++) {
+      let tap = vec2f(f32(k % 2), f32(k / 2)) - 0.5;
+      c += 0.25 * scene(aspect_uv(sample_px + tap * 0.5 * size), t);
+    }
     let n = f32(params.steps - 1u);
     let bias = (bayer4(px / size) - 0.5) * params.dither;
-    c = floor(clamp(c, vec3f(0.0), vec3f(1.0)) * n + 0.5 + bias) / n;
+    // Only the brightest channel is stepped and the others follow it, which keeps the hue.
+    // Stepping each channel alone turns the dark sky into grey and green blocks.
+    c = clamp(c, vec3f(0.0), vec3f(1.0));
+    let peak = max(max(c.r, c.g), max(c.b, 0.001));
+    // Steps are even in the square root, so the dark water keeps more of them than black.
+    let stepped = floor(sqrt(peak) * n + 0.5 + bias) / n;
+    c *= stepped * stepped / peak;
   }
   return vec4f(clamp(c, vec3f(0.0), vec3f(1.0)), 1.0);
 }
@@ -4375,7 +4682,7 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let outside = smoothstep(-pixel, pixel, inside);
 
   // Plaster: a soft pool of spill light over a mottled wall.
-  let mottle = fbm(p * 7.0, 4) - 0.5;
+  let mottle = fbm(p * 7.0, 3) - 0.5;
   var col = params.wall * (1.0 + 0.45 * mottle) * (1.25 - 0.9 * dot(p, p));
   col += (hash12(floor(px)) - 0.5) * 0.012;
 
@@ -4817,7 +5124,10 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let ring_z = -p.y * ci / si;
   let r = length(vec2f(p.x, p.y / si)) / RADIUS;
   if (r > 1.2 && r < 2.45 && (ring_z > z || disc < 1.0)) {
-    var density = ring_density(r, e / (RADIUS * si));
+    // One pixel in ring radii is e * |grad r|: widest along the foreshortened axis and
+    // narrowest at the tips of the ellipse, which a single worst-case blur left soft.
+    let footprint = e * length(vec2f(p.x, p.y / (si * si))) / (RADIUS * RADIUS * r);
+    var density = ring_density(r, footprint);
     // Behind the planet only the part outside the disc shows.
     if (ring_z <= z) {
       density *= 1.0 - disc;
@@ -4970,41 +5280,6 @@ fn hand_wake(q: vec2f) -> vec2f {
   return params.wake * g * min(1.0, 0.45 / max(length(g), 0.001));
 }
 
-// Gradient of the water height at q.
-fn slope_at(q: vec2f, t: f32) -> vec2f {
-  // Bending the wave coordinates keeps the straight wave fronts from showing as a lattice.
-  let w = q
-    + 0.035 * sin(q.yx * vec2f(7.3, 6.1) + vec2f(TAU * t, 2.0 - TAU * t))
-    + 0.018 * sin(q.yx * vec2f(15.7, 17.9) + vec2f(4.0 + TAU * 2.0 * t, 1.0));
-  var g = vec2f(0.0);
-  for (var i = 0u; i < 9u; i++) {
-    let fi = f32(i);
-    // Golden-angle directions, so no two sets run parallel.
-    let angle = 2.39996 * fi + 0.4;
-    let dir = vec2f(cos(angle), sin(angle));
-    let k = 17.0 * pow(1.17, fi);
-    // Deep water dispersion (omega ~ sqrt(k)), rounded to whole cycles so the loop closes.
-    let cycles = round(0.75 * sqrt(k));
-    // Equal curvature per set, so short and long waves both focus light.
-    g += dir * (params.swell * 2.1 / k)
-      * cos(k * dot(dir, w) - TAU * cycles * t + 5.3 * fi * fi);
-  }
-
-  g += hand_wake(q);
-
-  for (var i = 0u; i < params.drops; i++) {
-    let rnd = hash32(vec2f(f32(i), 7.0));
-    // Two lives per period. The slope is zero at both ends of a life, so the wrap is invisible.
-    let age = fract(2.0 * t + rnd.z);
-    let off_centre = q - (rnd.xy - 0.5) * vec2f(1.6, 0.9);
-    let d = max(length(off_centre), 0.001);
-    let off = d - 0.34 * age - 0.01;
-    let life = smoothstep(0.0, 0.08, age) * (1.0 - age) * (1.0 - age);
-    g += off_centre / d * 0.13 * life * cos(95.0 * off) * exp(-off * off * 900.0);
-  }
-  return g;
-}
-
 // Linear-light albedo. `aa` is one pixel in q units.
 fn tile_bed(q: vec2f, aa: f32) -> vec3f {
   let g = q * params.density;
@@ -5013,7 +5288,7 @@ fn tile_bed(q: vec2f, aa: f32) -> vec3f {
   let edge = 0.5 - max(abs(f.x), abs(f.y));
   let soft = aa * params.density;
   let face = smoothstep(0.022 - soft, 0.022 + soft, edge);
-  let tone = 0.84 + 0.24 * hash12(id + 31.0) + 0.22 * fbm(g * 2.5 + 11.0, 3);
+  let tone = 0.84 + 0.24 * hash12(id + 31.0) + 0.3 * (vnoise(g * 3.0 + 11.0) - 0.5);
   // Rounded tile edges catch the sun on two sides and shade the other two.
   let bevel = (1.0 - smoothstep(0.022, 0.1, edge))
     * select(sign(f.y) * 0.8, -sign(f.x) * 0.6, abs(f.x) > abs(f.y));
@@ -5057,7 +5332,7 @@ fn pebble_bed(q: vec2f) -> vec3f {
 // Sky radiance in the mirrored view direction: blue overhead with broken bright cloud.
 fn sky(dir: vec3f) -> vec3f {
   let at = dir.xy / max(dir.z, 0.2);
-  let cloud = smoothstep(-0.05, 0.45, fbm(at * 2.3 + vec2f(3.0, 8.0), 3));
+  let cloud = smoothstep(0.25, 0.95, 0.65 * vnoise(at * 2.3 + vec2f(3.0, 8.0)) + 0.35 * vnoise(at * 5.3 + vec2f(1.0, 4.0)));
   return mix(vec3f(0.25, 0.5, 0.95), vec3f(2.6, 2.7, 2.8), cloud);
 }
 
@@ -5066,13 +5341,76 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let p = aspect_uv(px);
   let aa = 1.0 / min(frame.resolution.x, frame.resolution.y);
 
-  let e = 0.003;
-  let g = slope_at(p, t);
-  let gx = slope_at(p + vec2f(e, 0.0), t);
-  let gy = slope_at(p + vec2f(0.0, e), t);
-  let hxx = (gx.x - g.x) / e;
-  let hyy = (gy.y - g.y) / e;
-  let hxy = 0.5 * (gx.y - g.y + gy.x - g.x) / e;
+  // Slope g of the water height and its second derivatives, summed wave by wave in closed form.
+  // Bending the wave coordinates keeps the straight wave fronts from showing as a lattice.
+  let bend_a = p.yx * vec2f(7.3, 6.1) + vec2f(TAU * t, 2.0 - TAU * t);
+  let bend_b = p.yx * vec2f(15.7, 17.9) + vec2f(4.0 + TAU * 2.0 * t, 1.0);
+  let w = p + 0.035 * sin(bend_a) + 0.018 * sin(bend_b);
+  // x = d(w.x)/dy and y = d(w.y)/dx; the other two terms of the bend's Jacobian are 1.
+  let shear = 0.035 * vec2f(7.3, 6.1) * cos(bend_a) + 0.018 * vec2f(15.7, 17.9) * cos(bend_b);
+  var g = vec2f(0.0);
+  var hxx = 0.0;
+  var hyy = 0.0;
+  var hxy = 0.0;
+  // Each set turns by the golden angle from the last, so no two run parallel, and is 1.17
+  // times finer.
+  var dir = vec2f(cos(0.4), sin(0.4));
+  var k = 17.0;
+  for (var i = 0u; i < 9u; i++) {
+    let fi = f32(i);
+    if i > 0u {
+      dir = vec2f(-0.737369 * dir.x - 0.675490 * dir.y, 0.675490 * dir.x - 0.737369 * dir.y);
+      k *= 1.17;
+    }
+    // Deep water dispersion (omega ~ sqrt(k)), rounded to whole cycles so the loop closes.
+    let cycles = round(0.75 * sqrt(k));
+    let phase = k * dot(dir, w) - TAU * cycles * t + 5.3 * fi * fi;
+    // Equal curvature per set, so short and long waves both focus light.
+    let curve = -params.swell * 2.1 * sin(phase);
+    g += dir * (params.swell * 2.1 / k) * cos(phase);
+    let across = vec2f(dir.x + dir.y * shear.y, dir.x * shear.x + dir.y);
+    hxx += curve * dir.x * across.x;
+    hyy += curve * dir.y * across.y;
+    hxy += 0.5 * curve * (dir.y * across.x + dir.x * across.y);
+  }
+
+  for (var i = 0u; i < params.drops; i++) {
+    let rnd = hash32(vec2f(f32(i), 7.0));
+    // Two lives per period. The slope is zero at both ends of a life, so the wrap is invisible.
+    let age = fract(2.0 * t + rnd.z);
+    let off_centre = p - (rnd.xy - 0.5) * vec2f(1.6, 0.9);
+    let d = max(length(off_centre), 0.001);
+    let off = d - 0.34 * age - 0.01;
+    // The ring packet is a few hundredths wide; the rest of the pool skips it.
+    if abs(off) > 0.1 { continue; }
+    let life = smoothstep(0.0, 0.08, age) * (1.0 - age) * (1.0 - age);
+    let envelope = 0.13 * life * exp(-off * off * 900.0);
+    let amp = envelope * cos(95.0 * off);
+    let amp_slope = envelope * (-95.0 * sin(95.0 * off) - 1800.0 * off * cos(95.0 * off));
+    let out_dir = off_centre / d;
+    g += out_dir * amp;
+    // A radial slope field curves along the radius by amp_slope and across it by amp / d.
+    let round_part = amp / d;
+    hxx += amp_slope * out_dir.x * out_dir.x + round_part * out_dir.y * out_dir.y;
+    hyy += amp_slope * out_dir.y * out_dir.y + round_part * out_dir.x * out_dir.x;
+    hxy += (amp_slope - round_part) * out_dir.x * out_dir.y;
+  }
+
+  // The wake costs three passes over the trail, so it runs only while some sample is young.
+  let youngest = min(
+    min(min(params.trail0.z, params.trail1.z), min(params.trail2.z, params.trail3.z)),
+    min(min(min(params.trail4.z, params.trail5.z), min(params.trail6.z, params.trail7.z)),
+      min(min(params.trail8.z, params.trail9.z), min(params.trail10.z, params.trail11.z))));
+  if youngest < 3.0 {
+    let e = 0.003;
+    let wake = hand_wake(p);
+    let wake_x = hand_wake(p + vec2f(e, 0.0));
+    let wake_y = hand_wake(p + vec2f(0.0, e));
+    g += wake;
+    hxx += (wake_x.x - wake.x) / e;
+    hyy += (wake_y.y - wake.y) / e;
+    hxy += 0.5 * (wake_x.y - wake.y + wake_y.x - wake.x) / e;
+  }
 
   // Shallow at the lower left, deep at the upper right.
   let depth = params.depth * (0.35 + 1.45 * smoothstep(-0.8, 0.8, dot(p, vec2f(0.75, 0.66))));
@@ -5114,7 +5452,7 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     cos(dot(p, vec2f(-64.0, 133.0)) + 3.0 * sin(p.x * 27.0) - TAU * 13.0 * t));
   let rough = reflect(-view, normalize(vec3f(-g - chop, 1.0)));
   let glint = max(dot(rough, sun), 0.0);
-  c += vec3f(1.0, 0.94, 0.82) * (6.0 * pow(glint, 900.0) + 0.1 * pow(max(dot(mirrored, sun), 0.0), 40.0));
+  c += vec3f(1.0, 0.94, 0.82) * (0.9 * pow(glint, 200.0) + 0.1 * pow(max(dot(mirrored, sun), 0.0), 40.0));
 
   // Soft shoulder, so caustics and glints roll off without clipping to flat patches.
   let over = max(c - 0.7, vec3f(0.0));
@@ -5671,8 +6009,10 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     let n = f32(params.harmonic + i);
     // The lowest string sits at the bottom.
     let base = (fi + 0.5) * pitch - 0.43;
-    let tint = mix_oklab(params.low, params.high, fi / max(count - 1.0, 1.0));
     let amp = params.amplitude * pitch * 0.8;
+    // A string's glow has died out 0.13 beyond its swing; pixels further off skip it.
+    if (abs(p.y - base) > amp + 0.13) { continue; }
+    let tint = mix_oklab(params.low, params.high, fi / max(count - 1.0, 1.0));
     let shape = sin(n * PI * u);
     let slope = cos(n * PI * u) * n * PI / (2.0 * wide);
     let phase = TAU * fract(t * f32((i + 2u) * params.tempo)) + fi * 0.9;
@@ -5778,22 +6118,20 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let p = (px - 0.5 * frame.resolution) / frame.dpr;
   let s = f32(params.seed) * 17.0;
   var c = params.cement * (1.0 + 0.05 * gnoise(p / 60.0));
-  let grit = vnoise(p / 2.2 + s);
-  c = mix(c, params.dark, 0.35 * smoothstep(0.72, 0.9, grit) * params.density);
-  // Warped lookup so the colour cells do not show as squares.
-  let jumble = p + 9.0 * vec2f(gnoise(p / 7.0), gnoise(p / 7.0 + 23.0));
-  let speck = stone(hash12(floor(jumble / 9.0) + s));
-  c = mix(c, speck, 0.35 * smoothstep(0.7, 0.85, vnoise(p / 3.5 + 40.0 + s)) * params.density);
+  // Sand in the cement: flecks one pixel across.
+  c = mix(c, params.dark, 0.22 * smoothstep(0.86, 1.0, hash12(floor(p) + s)) * params.density);
   let tone = 1.0 + params.mottle * (0.22 * gnoise(p / 4.0) + 0.12 * gnoise(p / 13.0 + 7.0));
-  // Small chips first, large ones over them.
-  for (var layer = 0; layer < 2; layer++) {
-    let big = f32(layer);
-    let cells = params.size * (0.38 + 0.62 * big);
-    let hit = chips(p / cells + 0.37 * big, s + 53.0 * big, 0.25 + 0.7 * params.density);
+  // Fine aggregate first, then small chips, then large ones over them.
+  for (var layer = 0; layer < 3; layer++) {
+    let rank = f32(layer - 1);
+    let cells = params.size * select(select(0.17, 0.38, layer == 1), 1.0, layer == 2);
+    let hit = chips(p / cells + 0.37 * rank, s + 53.0 * rank, 0.25 + 0.7 * params.density);
     // Where two chips would overlap, keep a seam of cement between them.
     let sd = max(hit.x, 0.05 - 0.5 * (hit.y - hit.x)) * cells;
     let cover = 1.0 - smoothstep(-0.7, 0.7, sd);
-    c = mix(c, stone(hit.z) * tone, cover);
+    // The fine aggregate sits half sunk in the cement.
+    let sunk = select(0.0, 0.45, layer == 0);
+    c = mix(c, mix(stone(hit.z) * tone, params.cement, sunk), cover);
   }
   c += vec3f(grain(px, 0.02));
   return vec4f(clamp(c, vec3f(0.0), vec3f(1.0)), 1.0);
@@ -5901,6 +6239,17 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let v1110 = vertex(r10, 1.0, 1.0, tc);
   let v1111 = vertex(r11, 1.0, 1.0, tc);
 
+  var out_color = params.base + params.far * 0.07 * exp(-4.0 * dot(p, p));
+  // No edge lights a pixel more than 0.244 from it (see edge), so pixels outside the padded
+  // bounding box of the vertices skip all 32 edges. That is about half of a 16:9 frame.
+  let lo = min(min(min(min(v0000.xy, v0001.xy), min(v0010.xy, v0011.xy)), min(min(v0100.xy, v0101.xy), min(v0110.xy, v0111.xy))),
+    min(min(min(v1000.xy, v1001.xy), min(v1010.xy, v1011.xy)), min(min(v1100.xy, v1101.xy), min(v1110.xy, v1111.xy))));
+  let hi = max(max(max(max(v0000.xy, v0001.xy), max(v0010.xy, v0011.xy)), max(max(v0100.xy, v0101.xy), max(v0110.xy, v0111.xy))),
+    max(max(max(v1000.xy, v1001.xy), max(v1010.xy, v1011.xy)), max(max(v1100.xy, v1101.xy), max(v1110.xy, v1111.xy))));
+  if (any(p < lo - 0.244) || any(p > hi + 0.244)) {
+    return vec4f(out_color + (ign(px) - 0.5) / 128.0, 1.0);
+  }
+
   var t = vec4f(0.0);
   t = over(t, edge(p, v0000, v1000, pixel, true));
   t = over(t, edge(p, v0001, v1001, pixel, true));
@@ -5935,7 +6284,6 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   t = over(t, edge(p, v1100, v1101, pixel, false));
   t = over(t, edge(p, v1110, v1111, pixel, false));
 
-  var out_color = params.base + params.far * 0.07 * exp(-4.0 * dot(p, p));
   out_color += (params.far * t.x + (params.near - params.far) * t.y) * params.glow;
   let core = mix(mix(params.far, params.near, t.w), vec3f(1.0), 0.55 * t.w);
   out_color = mix(out_color, core, t.z);
@@ -6155,9 +6503,13 @@ fn scene(s: vec2f, t: f32) -> vec3f {
   c += vec3f(0.35, 0.18, 0.05) * exp(-7.0 * from_sun);
   c = mix(c, vec3f(1.0, 0.9, 0.55), 1.0 - smoothstep(0.125, 0.135, from_sun));
 
-  let ridge = horizon - 0.02 - 0.13 * vnoise(vec2f(s.x * 6.0, 4.0)) * smoothstep(0.3, 0.75, s.x);
-  if s.y > ridge && s.y < horizon {
-    c = vec3f(0.16, 0.07, 0.22);
+  // scene runs eight times a pixel, so each noise lookup is gated to the rows it can change.
+  // The ridge never rises more than 0.15 above the horizon.
+  if s.y > horizon - 0.15 && s.y < horizon {
+    let ridge = horizon - 0.02 - 0.13 * vnoise(vec2f(s.x * 6.0, 4.0)) * smoothstep(0.3, 0.75, s.x);
+    if s.y > ridge {
+      c = vec3f(0.16, 0.07, 0.22);
+    }
   }
   if s.y >= horizon {
     let deep = (s.y - horizon) / (1.0 - horizon);
@@ -6169,9 +6521,11 @@ fn scene(s: vec2f, t: f32) -> vec3f {
   }
 
   // Headland, tower and lamp.
-  let land = 0.72 - 0.09 * smoothstep(0.62, 0.8, s.x) + 0.02 * vnoise(vec2f(s.x * 30.0, 9.0));
-  if s.x > 0.62 && s.y > land && s.y < 0.8 + 0.05 * smoothstep(0.62, 0.9, s.x) {
-    c = vec3f(0.05, 0.03, 0.09);
+  if s.x > 0.62 && s.y > 0.63 && s.y < 0.85 {
+    let land = 0.72 - 0.09 * smoothstep(0.62, 0.8, s.x) + 0.02 * vnoise(vec2f(s.x * 30.0, 9.0));
+    if s.y > land && s.y < 0.8 + 0.05 * smoothstep(0.62, 0.9, s.x) {
+      c = vec3f(0.05, 0.03, 0.09);
+    }
   }
   let lamp = vec2f(0.79, 0.34);
   let half_width = 0.014 + 0.05 * (s.y - 0.36) * 0.5625;
@@ -6263,15 +6617,17 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
 
   // Tape keeps far less colour detail than brightness: sharp luma, chroma smeared from the left.
   let sharp = scene(s, t);
-  let soft_side = scene(s - vec2f(0.004, 0.0), t);
-  let y = mix(luma(sharp), luma(soft_side), 0.35);
+  var soft_luma = 0.0;
   var chroma = vec3f(0.0);
   for (var i = 0; i < 6; i++) {
     let lag = (f32(i) * 0.008 + 0.004) * params.bleed;
     let tap = scene(s - vec2f(lag, 0.0), t);
     chroma += tap - vec3f(luma(tap));
+    // The nearest chroma tap doubles as the luma softening sample.
+    if i == 0 { soft_luma = luma(tap); }
   }
   chroma /= 6.0;
+  let y = mix(luma(sharp), soft_luma, 0.35);
   var c = vec3f(y) + chroma * params.saturation;
   let fringe = scene(s + vec2f(0.007 * params.bleed, 0.0), t);
   c.r += (fringe.r - sharp.r) * 0.35;
@@ -6401,7 +6757,10 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let p = aspect_uv(px);
   let e = 1.0 / min(frame.resolution.x, frame.resolution.y);
   let g = growth(p);
-  let step_v = abs(growth(p + vec2f(0.0, e)).x - g.x);
+  // Rings per pixel, estimated instead of measured with a second growth() call: the ring
+  // coordinate rises by about `rings` per unit height, and up to three times faster where
+  // the grain squeezes past a knot.
+  let step_v = e * params.rings * (1.0 + 2.0 * g.z);
   // Uneven ring spacing: some years grow wide, some narrow.
   let v = g.x + 0.7 * vnoise(vec2f(g.x * 0.8, 3.0));
   let f = fract(v);
