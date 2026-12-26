@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Static site under `site/`, Vite and TypeScript with `@webgpu/types`, deployed to Cloudflare with the `cf` CLI. Data comes from `site/data/`, which CI writes.
+Static site under `site/`, Vite and TypeScript with `@webgpu/types`, deployed to GitHub Pages (custom domain under khimani.dev later). Data comes from `site/data/`, which CI writes.
 
 ## Users
 
