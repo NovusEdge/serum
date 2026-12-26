@@ -35,17 +35,17 @@ jobs:
         id: ${{ fromJSON(needs.list.outputs.ids) }}
     steps:
       - uses: actions/checkout@v7
-      - uses: anomalyco/blood/.github/actions/setup-blood@f3fc22cb0beab5bef698feaf274a7d472deb61af # v0.0.23
+      - uses: anomalyco/blood/.github/actions/setup-blood@41b020de0f8213cccfbd1d538d937ca0eb4b9c1a # v0.0.24
         id: blood
         with:
-          version: 0.0.23
+          version: 0.0.24
       # Keyed on everything that changes a render: the shader, the renderer and Blood itself.
       - uses: actions/cache@v6
         id: render-cache
         with:
           path: site/data/${{ matrix.id }}
           key: render-${{ matrix.id }}-${{ steps.blood.outputs.version }}-${{ hashFiles(format('shaders/{0}.wgsl', matrix.id), 'serum-build/**', 'package.lock') }}
-      # setup-blood caches ~/.cache/blood/pkgs, but 0.0.23 fetches into v1/pkgs.
+      # setup-blood caches ~/.cache/blood/pkgs, but 0.0.24 fetches into v1/pkgs.
       - if: steps.render-cache.outputs.cache-hit != 'true'
         uses: actions/cache@v6
         with:
@@ -72,10 +72,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: anomalyco/blood/.github/actions/setup-blood@f3fc22cb0beab5bef698feaf274a7d472deb61af # v0.0.23
+      - uses: anomalyco/blood/.github/actions/setup-blood@41b020de0f8213cccfbd1d538d937ca0eb4b9c1a # v0.0.24
         id: blood
         with:
-          version: 0.0.23
+          version: 0.0.24
       - uses: actions/cache@v6
         with:
           path: ~/.cache/blood/v1/pkgs

@@ -9,11 +9,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: anomalyco/blood/.github/actions/setup-blood@f3fc22cb0beab5bef698feaf274a7d472deb61af # v0.0.23
+      - uses: anomalyco/blood/.github/actions/setup-blood@41b020de0f8213cccfbd1d538d937ca0eb4b9c1a # v0.0.24
         id: blood
         with:
-          version: 0.0.23
-      # setup-blood caches ~/.cache/blood/pkgs, but 0.0.23 fetches into v1/pkgs.
+          version: 0.0.24
+      # setup-blood caches ~/.cache/blood/pkgs, but 0.0.24 fetches into v1/pkgs.
       - uses: actions/cache@v6
         with:
           path: ~/.cache/blood/v1/pkgs
