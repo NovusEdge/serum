@@ -53,4 +53,5 @@ ws.onmessage = (e) => { console.log(JSON.parse(e.data).result.result.value); ws.
 ws.onerror = () => process.exit(1);
 ' "$socket") || { echo "could not read the result from agree.html" >&2; exit 2; }
 printf '%s\n' "$report" | jq . || exit 2
-printf '%s' "$report" | jq -e '.ok' >/dev/null || exit 1
+printf '%s' "$report" | jq -e '.error == null' >/dev/null || { echo "agree.html failed before it could compare (see error above)" >&2; exit 2; }
+printf '%s' "$report" | jq -e '.ok'>/dev/null || exit 1
