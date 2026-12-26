@@ -1,0 +1,38 @@
+namespace serum_build
+
+test "a complete header parses" {
+    let src = "// @shader name(\"A\") tags(animated)\n// @serum tier(useful) category(background) period(8)\nfn shade(uv: vec2f, px: vec2f) -> vec4f { return vec4f(1.0); }\n"
+    let h = parse_header("a", src, true)?
+    assert h.tier == .Useful
+    assert h.category == "background"
+    assert h.period == .Some(8.0)
+}
+
+test "a prose comment mentioning @serum is not the header" {
+    let src = "// Tiling notes for the @serum gallery.\n// @serum tier(useful) category(ui)\n"
+    let h = parse_header("p", src, false)?
+    assert h.category == "ui"
+}
+
+test "a static shader needs no period" {
+    let h = parse_header("b", "// @serum tier(showpiece) category(showpiece)\n", false)?
+    assert h.tier == .Showpiece && h.period.is_none()
+}
+
+test "an animated shader without a period is refused by name" {
+    let r = try parse_header("c", "// @serum tier(useful) category(pattern)\n", true)
+    let .Err(e) = r else { assert false; return }
+    assert e.id == "c" && e.msg.contains("period")
+}
+
+test "a static shader with a period is refused" {
+    let r = try parse_header("d", "// @serum tier(useful) category(pattern) period(4)\n", false)
+    assert r.is_err()
+}
+
+test "a missing @serum line, an unknown tier or category, and a non-positive period are refused" {
+    assert (try parse_header("e", "// @shader name(\"E\")\n", false)).is_err()
+    assert (try parse_header("f", "// @serum tier(huge) category(ui)\n", false)).is_err()
+    assert (try parse_header("g", "// @serum tier(useful) category(misc)\n", false)).is_err()
+    assert (try parse_header("h", "// @serum tier(useful) category(ui) period(0)\n", true)).is_err()
+}

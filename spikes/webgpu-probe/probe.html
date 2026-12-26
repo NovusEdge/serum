@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<script>
+(async () => {
+  const out = { gpu: !!navigator.gpu };
+  if (navigator.gpu) {
+    const a = await navigator.gpu.requestAdapter();
+    out.adapter = !!a;
+    if (a) out.info = a.info ? { vendor: a.info.vendor, architecture: a.info.architecture, description: a.info.description } : null;
+  }
+  document.title = JSON.stringify(out);
+})();
+</script>

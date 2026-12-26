@@ -1,0 +1,22 @@
+namespace serum
+
+/// Ids of every shader in serum, sorted.
+pub fn list() -> Vec<str> {
+    let ids: Vec<str> = []
+    for e in SOURCES { ids.push(e.0.clone()) }
+    ids
+}
+
+/// A shader's WGSL source, or `.None` for an unknown id.
+pub fn source(id: str) -> Option<str> {
+    for e in SOURCES { if e.0 == id { return .Some(e.1.clone()) } }
+    .None
+}
+
+/// Loads a serum shader for `pkg/shader`: `let sh = serum.load("soft_bands")?`.
+pub fn load(id: str) -> shader.Shader fails { shader.Error } {
+    let .Some(src) = source(id) else {
+        fail shader.serr("no shader `$id` in serum (${std.text.join(list(), ", ")})", 0)
+    }
+    shader.load_source(id, src)?
+}

@@ -1,0 +1,50 @@
+namespace serum_build
+
+@derive(Eq, Show, Copy)
+pub enum Tier { Useful, Showpiece }
+
+pub struct Header { pub tier: Tier, pub category: str, pub period: Option<f64> }
+
+pub struct BuildError { pub id: str, pub msg: str }
+
+pub const CATEGORIES: [str; 5] = ["background", "texture", "pattern", "ui", "showpiece"]
+
+priv fn fail_on(id: str, msg: str) -> BuildError { BuildError { id: id.clone(), msg: msg.clone() } }
+
+/// The argument of `name(..)` in `line`, if present.
+priv fn item_arg(line: str, name: str) -> Option<str> {
+    let open = "$name("
+    let found = try line.find(open)
+    let .Ok(at) = found else { return .None }
+    let rest = line[at + open.len()..line.len()]
+    let closed = try rest.find(")")
+    let .Ok(close) = closed else { return .None }
+    .Some(rest[0..close].trim().clone())
+}
+
+pub fn parse_header(id: str, source: str, animated: bool) -> Header fails { BuildError } {
+    for raw in source.split("\n") {
+        let line = raw.trim()
+        if !line.starts_with("// @serum") { continue }
+        let tier: Tier = match item_arg(line, "tier") {
+            .Some("useful") => .Useful,
+            .Some("showpiece") => .Showpiece,
+            _ => fail fail_on(id, "@serum tier must be useful or showpiece"),
+        }
+        let category = item_arg(line, "category") ?? ""
+        let known = std.slice.to_vec(CATEGORIES)
+        if !known.contains(category) { fail fail_on(id, "@serum category must be one of ${std.text.join(known, ", ")}") }
+        let period: Option<f64> = match item_arg(line, "period") {
+            .None => .None,
+            .Some(t) => {
+                let v = try { std.num.parse_f64(t)? } catch { _ => fail fail_on(id, "@serum period `$t` is not a number") }
+                if !(v > 0.0) { fail fail_on(id, "@serum period must be positive") }
+                .Some(v)
+            }
+        }
+        if animated && period.is_none() { fail fail_on(id, "animated shader needs @serum period(seconds)") }
+        if !animated && period.is_some() { fail fail_on(id, "static shader must not declare a period; tag it animated or drop period") }
+        return Header { tier, category, period }
+    }
+    fail fail_on(id, "missing `// @serum tier(..) category(..)` line")
+}

@@ -1,0 +1,15 @@
+namespace serum_build
+
+test "the golden render is deterministic and the right size" {
+    let sh = shader.load("plasma")?
+    let a = golden_rgba(sh)?
+    let b = golden_rgba(sh)?
+    assert a.len() == GOLDEN_W * GOLDEN_H * 4
+    assert rgba_hash(a) == rgba_hash(b)
+}
+
+test "rgba_hash is 16 hex digits and changes with one byte" {
+    let h = rgba_hash([1, 2, 3, 4])
+    assert h.len() == 16
+    assert h != rgba_hash([1, 2, 3, 5])
+}

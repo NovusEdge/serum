@@ -1,0 +1,93 @@
+namespace serum_build
+
+/// The `.wgsl` files in `dir` as `(id, path)`, sorted by id. Ids are unique because file names are.
+pub fn shader_files(dir: str) -> Vec<(str, str)> needs { std.sys.Fs } fails { BuildError } {
+    let out: Vec<(str, str)> = []
+    let entries = try { std.sys.Fs.list(dir)? } catch { e => fail BuildError { id: "", msg: "cannot list $dir: ${e}" } }
+    for e in entries {
+        if !e.name.ends_with(".wgsl") { continue }
+        let id = e.name[0..e.name.len() - 5].clone()
+        if !id_ok(id) { fail BuildError { id: id.clone(), msg: "file name must be [a-z][a-z0-9_]*.wgsl" } }
+        out.push((id.clone(), std.path.join(dir, e.name)))
+    }
+    out.sort_by(|a, b| a.0.cmp(b.0))
+    out
+}
+
+priv fn cmd_check(only: [str]) -> bool needs { std.sys.Fs, std.sys.Stdio, std.tasks.Tasks } fails { BuildError, std.sys.IoError, std.Malformed } {
+    let files = shader_files("shaders")?
+    // A mistyped id would otherwise check nothing and pass.
+    for want in only {
+        if !files.any(|f| f.0 == want) { fail BuildError { id: want.clone(), msg: "no shader `$want` in shaders/" } }
+    }
+    let sources: Vec<(str, str)> = []
+    for f in files {
+        if only.len() == 0 || only.any(|want| want == f.0) { sources.push((f.0.clone(), std.sys.Fs.read_text(f.1)?)) }
+    }
+    let reports = std.tasks.par_map(sources, |s| check_source(s.0, s.1))
+    let failed = false
+    for r in reports {
+        if r.errors.len() == 0 {
+            let seam = match r.seam_psnr { .Some(p) => " seam $p dB", .None => "" }
+            std.sys.Stdio.eprintln("ok   ${r.id} (${r.controls} controls$seam)")
+            continue
+        }
+        failed = true
+        for e in r.errors { std.sys.Stdio.eprintln("FAIL ${r.id}: $e") }
+    }
+    !failed
+}
+
+priv const SOURCES_PATH: str = "serum/sources.blood"
+
+priv fn cmd_gen(check_only: bool) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { BuildError, std.sys.IoError, std.Malformed } {
+    let entries: Vec<(str, str)> = []
+    for f in shader_files("shaders")? { entries.push((f.0.clone(), std.sys.Fs.read_text(f.1)?)) }
+    let text = sources_file(entries)
+    if !check_only {
+        std.sys.write_text(SOURCES_PATH, text)?
+        return true
+    }
+    let on_disk = if std.sys.Fs.exists(SOURCES_PATH)? { std.sys.Fs.read_text(SOURCES_PATH)? } else { "" }
+    if on_disk == text { return true }
+    std.sys.Stdio.eprintln("$SOURCES_PATH is out of date: run serum-build gen")
+    false
+}
+
+pub fn main() -> u8 fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let args = std.os.args()
+        let cmd = if args.len() > 0 { args[0].clone() } else { "check" }
+        let rest = if args.len() > 1 { args[1..args.len()] } else { [] }
+        let ok = match cmd {
+            // An uncaught failure prints only its type name, so say which shader and why.
+            "check" => try { cmd_check(rest)? } catch {
+                BuildError { id, msg } => {
+                    std.sys.Stdio.eprintln("FAIL $id: $msg")
+                    false
+                }
+                _ => ?,
+            },
+            // A mistyped flag must not fall through to writing, or a CI staleness check would pass.
+            "gen" if rest.len() == 0 || (rest.len() == 1 && rest[0] == "--check") => try { cmd_gen(rest.len() == 1)? } catch {
+                BuildError { id, msg } => {
+                    std.sys.Stdio.eprintln("FAIL $id: $msg")
+                    false
+                }
+                _ => ?,
+            },
+            "golden" if rest.len() == 0 || (rest.len() == 1 && rest[0] == "--update") => try { cmd_golden(rest.len() == 1)? } catch {
+                BuildError { id, msg } => {
+                    std.sys.Stdio.eprintln("FAIL $id: $msg")
+                    false
+                }
+                _ => ?,
+            },
+            _ => {
+                std.sys.Stdio.eprintln("usage: serum-build check [id ...] | gen [--check] | golden [--update]")
+                false
+            }
+        }
+        if ok { 0 } else { 1 }
+    }
+}

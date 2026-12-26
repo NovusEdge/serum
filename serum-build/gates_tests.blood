@@ -1,0 +1,89 @@
+namespace serum_build
+
+priv const OK_STATIC: str = "// @shader name(\"Ok\")\n// @serum tier(useful) category(pattern)\nstruct Params {\n  // @range(1, 20) default(8)\n  cells: f32,\n  // @color default(#203040)\n  ink: vec3f,\n  // @range(0, 1) default(0.5)\n  softness: f32,\n}\nfn shade(uv: vec2f, px: vec2f) -> vec4f {\n  let g = fract(uv * params.cells);\n  return vec4f(params.ink * smoothstep(0.0, params.softness + 0.01, g.x), 1.0);\n}\n"
+
+// Each loop iteration costs about 400 interpreter steps, so ~160 iterations exhaust the
+// 65536-step pixel budget, which is the one fault a param can reach in pkg/shader.
+priv const HEAVY_WORK: str = "fn work(x: f32) -> f32 { return x * x + x * x + x * x + x * x; }\nfn heavy(n: u32) -> f32 {\n  var a = 0.0;\n  for (var i = 0u; i < n; i++) {\n    a += work(work(work(work(work(work(work(work(0.1))))))));\n    a += work(work(work(work(work(work(work(work(0.2))))))));\n    a += work(work(work(work(work(work(work(work(0.3))))))));\n  }\n  return a;\n}\n"
+
+test "psnr of identical images is the cap and drops as images differ" {
+    let a: Vec<u8> = [10, 20, 30, 255, 40, 50, 60, 255]
+    let b: Vec<u8> = [12, 20, 30, 255, 40, 50, 60, 255]
+    assert psnr(a, a) == PSNR_IDENTICAL
+    let p = psnr(a, b)
+    assert p > 40.0 && p < PSNR_IDENTICAL
+}
+
+test "psnr ignores alpha" {
+    assert psnr([1, 2, 3, 0], [1, 2, 3, 255]) == PSNR_IDENTICAL
+}
+
+test "a good static shader passes every gate" {
+    let r = check_source("ok", OK_STATIC)
+    assert r.errors.len() == 0
+    assert r.controls == 3
+    assert r.seam_psnr.is_none()
+}
+
+test "fract(sin(..)) hashing is refused" {
+    let src = OK_STATIC.replace("let g = fract(uv * params.cells);", "let g = vec2f(fract(sin(uv.x * 91.3) * 43758.5));")
+    let r = check_source("sinhash", src)
+    assert r.errors.len() == 1 && r.errors[0].contains("fract(sin")
+}
+
+test "a shader outside the subset is refused at load" {
+    let src = OK_STATIC.replace("let g = fract(uv * params.cells);", "let m = mat2x2f(1.0, 0.0, 0.0, 1.0); let g = uv;")
+    let r = check_source("matrix", src)
+    assert r.errors.len() == 1 && r.errors[0].starts_with("load:")
+}
+
+test "asin inside fract is not a sin hash" {
+    let src = OK_STATIC.replace("let g = fract(uv * params.cells);", "let g = vec2f(fract(asin(uv.x) * params.cells));")
+    assert check_source("asin", src).errors.len() == 0
+}
+
+test "a shader that moves with time but is not tagged animated is refused" {
+    let src = OK_STATIC.replace("let g = fract(uv * params.cells);", "let g = fract(uv * params.cells + frame.time * 0.3);")
+    let r = check_source("untagged", src)
+    assert r.errors.len() == 1
+    assert r.errors[0].contains("tag it animated")
+}
+
+test "a slider extreme the param cannot hold is refused" {
+    let src = OK_STATIC.replace("  // @range(0, 1) default(0.5)\n  softness: f32,\n", "  // @range(0.5, 4) default(2)\n  softness: u32,\n").replace("params.softness", "f32(params.softness)")
+    let r = check_source("halfstep", src)
+    assert r.errors.len() == 1
+    assert r.errors[0].contains("softness") && r.errors[0].contains("min")
+}
+
+test "an unannotated param is refused" {
+    let src = OK_STATIC.replace("  // @range(0, 1) default(0.5)\n  softness: f32,\n", "  softness: f32,\n")
+    let r = check_source("few", src)
+    assert r.errors.any(|e| e.contains("annotation"))
+}
+
+test "a fault at a slider extreme is refused" {
+    let src = "// @serum tier(useful) category(pattern)\nstruct Params {\n  // @range(1, 200) default(1)\n  steps: f32,\n  // @color default(#203040)\n  ink: vec3f,\n  // @range(0, 1) default(0.5)\n  glow: f32,\n}\n${HEAVY_WORK}fn shade(uv: vec2f, px: vec2f) -> vec4f {\n  return vec4f(params.ink * params.glow + heavy(u32(params.steps)) * 0.0001, 1.0);\n}\n"
+    let r = check_source("budget", src)
+    assert r.errors.len() == 1
+    assert r.errors[0].contains("steps at max")
+}
+
+test "the slider sweep reaches the last choice of an enum" {
+    let src = "// @serum tier(useful) category(pattern)\nstruct Params {\n  // @enum(off, low, high) default(off)\n  mode: u32,\n  // @color default(#203040)\n  ink: vec3f,\n  // @range(0, 1) default(0.5)\n  glow: f32,\n}\n${HEAVY_WORK}fn shade(uv: vec2f, px: vec2f) -> vec4f {\n  var n = 1u;\n  if (params.mode == 2u) { n = 200u; }\n  return vec4f(params.ink * params.glow + heavy(n) * 0.0001, 1.0);\n}\n"
+    let r = check_source("choice", src)
+    assert r.errors.len() == 1
+    assert r.errors[0].contains("mode at max")
+}
+
+test "an animated shader records its seam psnr" {
+    let src = "// @shader name(\"Anim\") tags(animated)\n// @serum tier(useful) category(background) period(4)\nstruct Params {\n  // @range(0, 2) default(1)\n  speed: f32,\n  // @color default(#102030)\n  base: vec3f,\n  // @range(0, 1) default(0.5)\n  glow: f32,\n}\nfn shade(uv: vec2f, px: vec2f) -> vec4f {\n  let w = 0.5 + 0.5 * cos(TAU * (uv.x + frame.time / 4.0));\n  return vec4f(params.base + params.glow * w, 1.0);\n}\n"
+    let r = check_source("anim", src)
+    assert r.errors.len() == 0
+    let .Some(p) = r.seam_psnr else { assert false; return }
+    assert p > 30.0
+}
+
+test "ids outside [a-z][a-z0-9_]* are invalid" {
+    assert !id_ok("Soft-Bands") && !id_ok("2d") && id_ok("soft_bands")
+}

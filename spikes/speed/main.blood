@@ -1,0 +1,29 @@
+namespace speed
+
+// One frame per task: render_cpu has no internal threading, so throughput comes from
+// rendering independent frames (loop frames) in parallel.
+fn frame_ms(sh: shader.Shader, w: u64, h: u64) -> f64 needs { std.sys.Clock } fails { shader.Error } {
+    let vals = shader.default_values(sh.schema())
+    let out: Vec<u8> = []
+    let timer = std.time.Timer.start()
+    sh.render_cpu(vals, w, h, 1.0, mut out)?
+    timer.elapsed_ns().to_f64() / 1e6
+}
+
+pub fn main() fails { shader.Error, std.sys.IoError } {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        for id in ["plasma", "liquid_metal", "god_rays"] {
+            let sh = shader.load(id)?
+            let small = frame_ms(sh, 320, 180)?
+            let large = frame_ms(sh, 1920, 1080)?
+            let timer = std.time.Timer.start()
+            let times: Vec<f32> = [i.to_f32() * 0.1 for i in 0..std.tasks.Tasks.width()]
+            std.tasks.par_map(times, |t| {
+                let out: Vec<u8> = []
+                sh.render_cpu(shader.default_values(sh.schema()), 320, 180, t, mut out) ?? ()
+            })
+            let par_ms = timer.elapsed_ns().to_f64() / 1e6
+            std.sys.Stdio.eprintln("$id 320x180 ${small}ms 1920x1080 ${large}ms; ${std.tasks.Tasks.width()} frames in parallel at 320x180 ${par_ms}ms")
+        }
+    }
+}
