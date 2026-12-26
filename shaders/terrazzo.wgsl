@@ -67,22 +67,20 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let p = (px - 0.5 * frame.resolution) / frame.dpr;
   let s = f32(params.seed) * 17.0;
   var c = params.cement * (1.0 + 0.05 * gnoise(p / 60.0));
-  let grit = vnoise(p / 2.2 + s);
-  c = mix(c, params.dark, 0.35 * smoothstep(0.72, 0.9, grit) * params.density);
-  // Warped lookup so the colour cells do not show as squares.
-  let jumble = p + 9.0 * vec2f(gnoise(p / 7.0), gnoise(p / 7.0 + 23.0));
-  let speck = stone(hash12(floor(jumble / 9.0) + s));
-  c = mix(c, speck, 0.35 * smoothstep(0.7, 0.85, vnoise(p / 3.5 + 40.0 + s)) * params.density);
+  // Sand in the cement: flecks one pixel across.
+  c = mix(c, params.dark, 0.22 * smoothstep(0.86, 1.0, hash12(floor(p) + s)) * params.density);
   let tone = 1.0 + params.mottle * (0.22 * gnoise(p / 4.0) + 0.12 * gnoise(p / 13.0 + 7.0));
-  // Small chips first, large ones over them.
-  for (var layer = 0; layer < 2; layer++) {
-    let big = f32(layer);
-    let cells = params.size * (0.38 + 0.62 * big);
-    let hit = chips(p / cells + 0.37 * big, s + 53.0 * big, 0.25 + 0.7 * params.density);
+  // Fine aggregate first, then small chips, then large ones over them.
+  for (var layer = 0; layer < 3; layer++) {
+    let rank = f32(layer - 1);
+    let cells = params.size * select(select(0.17, 0.38, layer == 1), 1.0, layer == 2);
+    let hit = chips(p / cells + 0.37 * rank, s + 53.0 * rank, 0.25 + 0.7 * params.density);
     // Where two chips would overlap, keep a seam of cement between them.
     let sd = max(hit.x, 0.05 - 0.5 * (hit.y - hit.x)) * cells;
     let cover = 1.0 - smoothstep(-0.7, 0.7, sd);
-    c = mix(c, stone(hit.z) * tone, cover);
+    // The fine aggregate sits half sunk in the cement.
+    let sunk = select(0.0, 0.45, layer == 0);
+    c = mix(c, mix(stone(hit.z) * tone, params.cement, sunk), cover);
   }
   c += vec3f(grain(px, 0.02));
   return vec4f(clamp(c, vec3f(0.0), vec3f(1.0)), 1.0);
