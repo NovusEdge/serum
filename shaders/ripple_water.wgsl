@@ -81,41 +81,6 @@ fn hand_wake(q: vec2f) -> vec2f {
   return params.wake * g * min(1.0, 0.45 / max(length(g), 0.001));
 }
 
-// Gradient of the water height at q.
-fn slope_at(q: vec2f, t: f32) -> vec2f {
-  // Bending the wave coordinates keeps the straight wave fronts from showing as a lattice.
-  let w = q
-    + 0.035 * sin(q.yx * vec2f(7.3, 6.1) + vec2f(TAU * t, 2.0 - TAU * t))
-    + 0.018 * sin(q.yx * vec2f(15.7, 17.9) + vec2f(4.0 + TAU * 2.0 * t, 1.0));
-  var g = vec2f(0.0);
-  for (var i = 0u; i < 9u; i++) {
-    let fi = f32(i);
-    // Golden-angle directions, so no two sets run parallel.
-    let angle = 2.39996 * fi + 0.4;
-    let dir = vec2f(cos(angle), sin(angle));
-    let k = 17.0 * pow(1.17, fi);
-    // Deep water dispersion (omega ~ sqrt(k)), rounded to whole cycles so the loop closes.
-    let cycles = round(0.75 * sqrt(k));
-    // Equal curvature per set, so short and long waves both focus light.
-    g += dir * (params.swell * 2.1 / k)
-      * cos(k * dot(dir, w) - TAU * cycles * t + 5.3 * fi * fi);
-  }
-
-  g += hand_wake(q);
-
-  for (var i = 0u; i < params.drops; i++) {
-    let rnd = hash32(vec2f(f32(i), 7.0));
-    // Two lives per period. The slope is zero at both ends of a life, so the wrap is invisible.
-    let age = fract(2.0 * t + rnd.z);
-    let off_centre = q - (rnd.xy - 0.5) * vec2f(1.6, 0.9);
-    let d = max(length(off_centre), 0.001);
-    let off = d - 0.34 * age - 0.01;
-    let life = smoothstep(0.0, 0.08, age) * (1.0 - age) * (1.0 - age);
-    g += off_centre / d * 0.13 * life * cos(95.0 * off) * exp(-off * off * 900.0);
-  }
-  return g;
-}
-
 // Linear-light albedo. `aa` is one pixel in q units.
 fn tile_bed(q: vec2f, aa: f32) -> vec3f {
   let g = q * params.density;
@@ -124,7 +89,7 @@ fn tile_bed(q: vec2f, aa: f32) -> vec3f {
   let edge = 0.5 - max(abs(f.x), abs(f.y));
   let soft = aa * params.density;
   let face = smoothstep(0.022 - soft, 0.022 + soft, edge);
-  let tone = 0.84 + 0.24 * hash12(id + 31.0) + 0.22 * fbm(g * 2.5 + 11.0, 3);
+  let tone = 0.84 + 0.24 * hash12(id + 31.0) + 0.3 * (vnoise(g * 3.0 + 11.0) - 0.5);
   // Rounded tile edges catch the sun on two sides and shade the other two.
   let bevel = (1.0 - smoothstep(0.022, 0.1, edge))
     * select(sign(f.y) * 0.8, -sign(f.x) * 0.6, abs(f.x) > abs(f.y));
@@ -168,7 +133,7 @@ fn pebble_bed(q: vec2f) -> vec3f {
 // Sky radiance in the mirrored view direction: blue overhead with broken bright cloud.
 fn sky(dir: vec3f) -> vec3f {
   let at = dir.xy / max(dir.z, 0.2);
-  let cloud = smoothstep(-0.05, 0.45, fbm(at * 2.3 + vec2f(3.0, 8.0), 3));
+  let cloud = smoothstep(0.25, 0.95, 0.65 * vnoise(at * 2.3 + vec2f(3.0, 8.0)) + 0.35 * vnoise(at * 5.3 + vec2f(1.0, 4.0)));
   return mix(vec3f(0.25, 0.5, 0.95), vec3f(2.6, 2.7, 2.8), cloud);
 }
 
@@ -177,13 +142,76 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let p = aspect_uv(px);
   let aa = 1.0 / min(frame.resolution.x, frame.resolution.y);
 
-  let e = 0.003;
-  let g = slope_at(p, t);
-  let gx = slope_at(p + vec2f(e, 0.0), t);
-  let gy = slope_at(p + vec2f(0.0, e), t);
-  let hxx = (gx.x - g.x) / e;
-  let hyy = (gy.y - g.y) / e;
-  let hxy = 0.5 * (gx.y - g.y + gy.x - g.x) / e;
+  // Slope g of the water height and its second derivatives, summed wave by wave in closed form.
+  // Bending the wave coordinates keeps the straight wave fronts from showing as a lattice.
+  let bend_a = p.yx * vec2f(7.3, 6.1) + vec2f(TAU * t, 2.0 - TAU * t);
+  let bend_b = p.yx * vec2f(15.7, 17.9) + vec2f(4.0 + TAU * 2.0 * t, 1.0);
+  let w = p + 0.035 * sin(bend_a) + 0.018 * sin(bend_b);
+  // x = d(w.x)/dy and y = d(w.y)/dx; the other two terms of the bend's Jacobian are 1.
+  let shear = 0.035 * vec2f(7.3, 6.1) * cos(bend_a) + 0.018 * vec2f(15.7, 17.9) * cos(bend_b);
+  var g = vec2f(0.0);
+  var hxx = 0.0;
+  var hyy = 0.0;
+  var hxy = 0.0;
+  // Each set turns by the golden angle from the last, so no two run parallel, and is 1.17
+  // times finer.
+  var dir = vec2f(cos(0.4), sin(0.4));
+  var k = 17.0;
+  for (var i = 0u; i < 9u; i++) {
+    let fi = f32(i);
+    if i > 0u {
+      dir = vec2f(-0.737369 * dir.x - 0.675490 * dir.y, 0.675490 * dir.x - 0.737369 * dir.y);
+      k *= 1.17;
+    }
+    // Deep water dispersion (omega ~ sqrt(k)), rounded to whole cycles so the loop closes.
+    let cycles = round(0.75 * sqrt(k));
+    let phase = k * dot(dir, w) - TAU * cycles * t + 5.3 * fi * fi;
+    // Equal curvature per set, so short and long waves both focus light.
+    let curve = -params.swell * 2.1 * sin(phase);
+    g += dir * (params.swell * 2.1 / k) * cos(phase);
+    let across = vec2f(dir.x + dir.y * shear.y, dir.x * shear.x + dir.y);
+    hxx += curve * dir.x * across.x;
+    hyy += curve * dir.y * across.y;
+    hxy += 0.5 * curve * (dir.y * across.x + dir.x * across.y);
+  }
+
+  for (var i = 0u; i < params.drops; i++) {
+    let rnd = hash32(vec2f(f32(i), 7.0));
+    // Two lives per period. The slope is zero at both ends of a life, so the wrap is invisible.
+    let age = fract(2.0 * t + rnd.z);
+    let off_centre = p - (rnd.xy - 0.5) * vec2f(1.6, 0.9);
+    let d = max(length(off_centre), 0.001);
+    let off = d - 0.34 * age - 0.01;
+    // The ring packet is a few hundredths wide; the rest of the pool skips it.
+    if abs(off) > 0.1 { continue; }
+    let life = smoothstep(0.0, 0.08, age) * (1.0 - age) * (1.0 - age);
+    let envelope = 0.13 * life * exp(-off * off * 900.0);
+    let amp = envelope * cos(95.0 * off);
+    let amp_slope = envelope * (-95.0 * sin(95.0 * off) - 1800.0 * off * cos(95.0 * off));
+    let out_dir = off_centre / d;
+    g += out_dir * amp;
+    // A radial slope field curves along the radius by amp_slope and across it by amp / d.
+    let round_part = amp / d;
+    hxx += amp_slope * out_dir.x * out_dir.x + round_part * out_dir.y * out_dir.y;
+    hyy += amp_slope * out_dir.y * out_dir.y + round_part * out_dir.x * out_dir.x;
+    hxy += (amp_slope - round_part) * out_dir.x * out_dir.y;
+  }
+
+  // The wake costs three passes over the trail, so it runs only while some sample is young.
+  let youngest = min(
+    min(min(params.trail0.z, params.trail1.z), min(params.trail2.z, params.trail3.z)),
+    min(min(min(params.trail4.z, params.trail5.z), min(params.trail6.z, params.trail7.z)),
+      min(min(params.trail8.z, params.trail9.z), min(params.trail10.z, params.trail11.z))));
+  if youngest < 3.0 {
+    let e = 0.003;
+    let wake = hand_wake(p);
+    let wake_x = hand_wake(p + vec2f(e, 0.0));
+    let wake_y = hand_wake(p + vec2f(0.0, e));
+    g += wake;
+    hxx += (wake_x.x - wake.x) / e;
+    hyy += (wake_y.y - wake.y) / e;
+    hxy += 0.5 * (wake_x.y - wake.y + wake_y.x - wake.x) / e;
+  }
 
   // Shallow at the lower left, deep at the upper right.
   let depth = params.depth * (0.35 + 1.45 * smoothstep(-0.8, 0.8, dot(p, vec2f(0.75, 0.66))));
@@ -225,7 +253,7 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     cos(dot(p, vec2f(-64.0, 133.0)) + 3.0 * sin(p.x * 27.0) - TAU * 13.0 * t));
   let rough = reflect(-view, normalize(vec3f(-g - chop, 1.0)));
   let glint = max(dot(rough, sun), 0.0);
-  c += vec3f(1.0, 0.94, 0.82) * (6.0 * pow(glint, 900.0) + 0.1 * pow(max(dot(mirrored, sun), 0.0), 40.0));
+  c += vec3f(1.0, 0.94, 0.82) * (0.9 * pow(glint, 200.0) + 0.1 * pow(max(dot(mirrored, sun), 0.0), 40.0));
 
   // Soft shoulder, so caustics and glints roll off without clipping to flat patches.
   let over = max(c - 0.7, vec3f(0.0));
