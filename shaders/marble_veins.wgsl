@@ -16,7 +16,7 @@ struct Params {
   gilding: f32,
   // @range(0, 1) default(0.5) label("Translucency")
   depth: f32,
-  // @range(0, 64) default(7) @int label("Quarry block")
+  // @range(0, 64) default(20) @int label("Quarry block")
   block: f32,
 }
 
