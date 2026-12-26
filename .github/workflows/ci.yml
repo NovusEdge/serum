@@ -2,19 +2,22 @@ name: ci
 on:
   push:
   pull_request:
+permissions:
+  contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: anomalyco/blood/.github/actions/setup-blood@v0.0.23
+      - uses: anomalyco/blood/.github/actions/setup-blood@f3fc22cb0beab5bef698feaf274a7d472deb61af # v0.0.23
+        id: blood
         with:
           version: 0.0.23
       # setup-blood caches ~/.cache/blood/pkgs, but 0.0.23 fetches into v1/pkgs.
       - uses: actions/cache@v6
         with:
           path: ~/.cache/blood/v1/pkgs
-          key: blood-v1-pkgs-${{ runner.os }}-0.0.23-${{ hashFiles('**/package.lock') }}
+          key: blood-v1-pkgs-${{ runner.os }}-${{ steps.blood.outputs.version }}-${{ hashFiles('package.lock') }}
       - run: blood pkg fetch
       - run: blood check
       - run: blood test --release

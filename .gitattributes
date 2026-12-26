@@ -1,2 +1,4 @@
+* text=auto eol=lf
+*.png binary
 .docket/ledger.jsonl merge=docket
 .docket/features.jsonl merge=docket
