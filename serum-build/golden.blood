@@ -29,7 +29,7 @@ priv fn cmd_golden(update: bool) -> bool needs { std.sys.Fs, std.sys.Stdio } fai
         let want = if std.sys.Fs.exists(hash_path)? { std.sys.Fs.read_text(hash_path)?.trim().clone() } else { "missing" }
         if want != hash {
             ok = false
-            std.sys.Stdio.eprintln("golden ${f.0}: $want -> $hash")
+            std.sys.Stdio.eprintln("golden ${f.0}: $want -> $hash (if the change is intended, run golden --update)")
         }
     }
     ok
