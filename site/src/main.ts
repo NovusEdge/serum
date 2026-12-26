@@ -27,6 +27,7 @@ floatingNav($("floatnav"));
 void starCount();
 
 const index = await fetchIndex();
+$("navcount").textContent = String(index.shaders.length);
 const groups = railGroups(index);
 const order = groups.flatMap((g) => g.entries.map((e) => e.id));
 const ids = index.shaders.map((e) => e.id);

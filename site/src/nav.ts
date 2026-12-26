@@ -1,23 +1,45 @@
 const REPO_API = "https://api.github.com/repos/NovusEdge/serum";
-const FIRST_VIEW = 160;
 
-/** Hidden over the first viewport, where the rail carries the mark; then shown while scrolling up. */
+/** One pill sits under the hovered link, and otherwise under the link for the section in view. */
 export function floatingNav(nav: HTMLElement): void {
-  let lastY = scrollY;
-  const show = (on: boolean) => {
-    nav.classList.toggle("on", on);
-    // An invisible bar must not take focus.
-    nav.inert = !on;
+  const box = nav.querySelector<HTMLElement>(".navlinks")!;
+  const pill = box.querySelector<HTMLElement>(".navpill")!;
+  const links = [...box.querySelectorAll("a")];
+  let active: HTMLAnchorElement | null = null;
+
+  const pillTo = (a: HTMLElement | null) => {
+    pill.style.opacity = a ? "1" : "0";
+    if (!a) return;
+    pill.style.left = `${a.offsetLeft}px`;
+    pill.style.width = `${a.offsetWidth}px`;
   };
-  show(false);
-  addEventListener("scroll", () => {
-    const y = scrollY;
-    if (y !== lastY) show(y > FIRST_VIEW && y < lastY);
-    lastY = y;
-  }, { passive: true });
+  const activate = (next: HTMLAnchorElement | null) => {
+    active = next;
+    for (const a of links) {
+      a.classList.toggle("active", a === next);
+      a.toggleAttribute("aria-current", a === next);
+    }
+    if (!box.matches(":hover")) pillTo(next);
+  };
+  for (const a of links) a.addEventListener("pointerenter", () => pillTo(a));
+  box.addEventListener("pointerleave", () => pillTo(active));
+
+  // The thin band just above the middle of the window decides which section is being read.
+  const spy = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) activate(links.find((a) => a.hash === `#${e.target.id}`) ?? null);
+  }, { rootMargin: "-45% 0px -50% 0px" });
+  for (const a of links) spy.observe(document.querySelector(a.hash)!);
+
+  const onScroll = () => {
+    nav.classList.toggle("scrolled", scrollY > 60);
+    // Back over the workbench no section is in the band, so the observer never clears the last one.
+    if (scrollY < 200) activate(null);
+  };
+  addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
 }
 
-/** Fills every `.starcount`; the star links work without it. */
+/** Fills every `.starcount` and reveals its wrapper; the star links work without it. */
 export async function starCount(): Promise<void> {
   try {
     const r = await fetch(REPO_API);
@@ -26,7 +48,7 @@ export async function starCount(): Promise<void> {
     if (typeof stars !== "number") return;
     for (const el of document.querySelectorAll<HTMLElement>(".starcount")) {
       el.textContent = String(stars);
-      el.hidden = false;
+      el.parentElement!.hidden = false;
     }
   } catch {
     // Offline or blocked: no count.

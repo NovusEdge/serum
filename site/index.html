@@ -14,12 +14,17 @@
 
     <nav class="floatnav" id="floatnav" aria-label="Site">
       <a class="navmark" href="./" data-top>serum<span>.</span></a>
-      <a href="#all">shaders</a>
-      <a href="#install">install</a>
-      <a href="#about">about</a>
-      <a class="navstar" href="https://github.com/NovusEdge/serum" target="_blank" rel="noopener">
-        <svg aria-hidden="true"><use href="#github" /></svg>
-        star<b class="starcount" hidden></b>
+      <div class="navlinks">
+        <span class="navpill"></span>
+        <a href="#all">shaders</a>
+        <a href="#install">install</a>
+        <a href="#about">about</a>
+      </div>
+      <span class="sep"></span>
+      <span class="navcount"><b id="navcount"></b> shaders</span>
+      <a class="navstar" href="https://github.com/NovusEdge/serum" target="_blank" rel="noopener" aria-label="Star serum on GitHub">
+        <span class="mark-github"><svg aria-hidden="true"><use href="#github" /></svg></span>
+        <span class="cnt" hidden>★ <b class="starcount"></b></span>
       </a>
     </nav>
 
@@ -27,9 +32,9 @@
       <nav class="rail" aria-label="Shaders">
         <p class="mark">serum<span>.</span></p>
         <p class="pitch">curated shaders for blood. two lines each.</p>
-        <a class="starcta" href="https://github.com/NovusEdge/serum" target="_blank" rel="noopener">
-          <svg aria-hidden="true"><use href="#github" /></svg>
-          <span>like it? star serum on github</span><b class="starcount" hidden></b>
+        <a class="starcard" href="https://github.com/NovusEdge/serum" target="_blank" rel="noopener">
+          <span class="top"><svg aria-hidden="true"><use href="#github" /></svg>Star on GitHub<span class="badge" hidden>★ <b class="starcount"></b></span></span>
+          <span class="sub">free and open source. a star helps other people find it.</span>
         </a>
         <div id="rail-list"></div>
       </nav>

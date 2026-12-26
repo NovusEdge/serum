@@ -30,12 +30,13 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .textbtn:hover, .textbtn[data-done] { color: #fff; background: var(--red); }
 .textbtn:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 
-.bench { display: grid; grid-template-columns: 250px minmax(0, 1fr) 340px; gap: 48px; min-height: calc(100vh - 150px); padding: 44px 48px 24px; }
+/* The 84px top padding keeps the fixed navbar off the content. */
+.bench { display: grid; grid-template-columns: 250px minmax(0, 1fr) 340px; gap: 48px; min-height: calc(100vh - 150px); padding: 84px 48px 24px; }
 
 /* No taller than the bench's min-height less its padding, or the rail pushes the plates below the fold. */
-.rail { position: sticky; top: 44px; align-self: start; max-height: calc(100vh - 218px); display: flex; flex-direction: column; min-height: 0; }
+.rail { position: sticky; top: 84px; align-self: start; max-height: calc(100vh - 258px); display: flex; flex-direction: column; min-height: 0; }
 .rail .mark { font-family: var(--cond); font-weight: 700; font-size: 60px; line-height: .9; letter-spacing: -.01em; margin: 0; }
-.rail .mark span, .navmark span { color: var(--red); }
+.rail .mark span, .floatnav .navmark span { color: var(--red); }
 .rail .pitch { color: var(--ink-2); font-size: 15px; margin: 14px 0 36px; }
 #rail-list { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding-right: 10px; margin-right: -10px;
   scrollbar-width: thin; scrollbar-color: var(--rule) transparent;
@@ -101,7 +102,7 @@ input:disabled, button:disabled { cursor: not-allowed !important; opacity: .4; }
 .kw { color: var(--red); }
 .str { color: #e8c38a; }
 
-.band { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 48px; align-content: start; padding: 80px 48px; border-top: 1px solid var(--rule); }
+.band { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 48px; align-content: start; padding: 80px 48px; border-top: 1px solid var(--rule); scroll-margin-top: 64px; }
 /* Pulled up so the first row of thumbnails shows in the first viewport. */
 .band.peek { padding-top: 28px; }
 .band h2 { font-family: var(--cond); font-size: 22px; letter-spacing: .06em; font-weight: 700; margin: 0; }
@@ -130,37 +131,62 @@ footer { padding: 32px 48px; color: var(--ink-3); font-size: 14px; border-top: 1
 .tipcard p { margin: 4px 0 10px; font-size: 13.5px; line-height: 1.4; color: var(--ink-2); }
 .tipcard .stamp { font-size: 11px; }
 
-.floatnav { position: fixed; top: 16px; left: 50%; z-index: 40; display: flex; align-items: center; gap: 4px; white-space: nowrap;
-  padding: 6px 6px 6px 16px; border: 1px solid var(--rule); border-radius: 999px;
-  background: rgba(14,14,14,.82); backdrop-filter: blur(10px);
-  box-shadow: 0 10px 30px rgba(0,0,0,.5);
-  translate: -50% -90px; opacity: 0; transition: translate .35s cubic-bezier(.2,.9,.3,1), opacity .25s ease; }
-.floatnav.on { translate: -50% 0; opacity: 1; }
-.floatnav a { color: var(--ink-2); text-decoration: none; font-size: 14px; padding: 6px 12px; border-radius: 999px; }
-.floatnav a:hover { color: var(--ink); background: rgba(255,255,255,.05); }
-.floatnav .navmark { font-family: var(--cond); font-weight: 700; color: var(--ink); padding-left: 0; margin-right: 6px; }
-.floatnav .navstar { display: inline-flex; align-items: center; gap: 6px; color: #fff; background: var(--red); margin-left: 6px; }
-.floatnav .navstar:hover { background: #ef2b47; color: #fff; }
-.floatnav svg, .starcta svg { width: 14px; height: 14px; fill: currentColor; flex: none; }
-.starcount { font-weight: 500; padding-left: 8px; margin-left: 2px; border-left: 1px solid rgba(255,255,255,.35); }
-.starcta { display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; margin: -18px 0 26px; padding: 7px 12px;
-  border: 1px solid var(--rule); border-radius: 999px; color: var(--ink-2); font-size: 13px; transition: border-color .2s, color .2s; }
-.starcta:hover { color: var(--ink); border-color: var(--red); text-decoration: none; }
-.starcta svg { color: var(--ink); }
-.starcta .starcount { border-left-color: var(--rule); color: var(--ink); }
+/* Two backgrounds, one clipped to the border box, make the gradient border follow the pill. */
+.floatnav { --fill-bar: rgba(16,16,16,.86); position: fixed; top: 14px; left: 50%; z-index: 40; display: flex; align-items: center; gap: 2px; white-space: nowrap;
+  padding: 5px 5px 5px 18px; border: 1px solid transparent; border-radius: 999px; translate: -50% 0;
+  background: linear-gradient(var(--fill-bar), var(--fill-bar)) padding-box,
+    linear-gradient(100deg, rgba(220,31,58,.75), rgba(255,255,255,.10) 30%, rgba(255,255,255,.06) 70%, rgba(220,31,58,.55)) border-box;
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 12px 40px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.06), 0 0 28px rgba(220,31,58,.12);
+  transition: padding .3s ease, top .3s ease, background .3s ease; }
+.floatnav.scrolled { --fill-bar: rgba(10,10,10,.94); top: 10px; padding-top: 3px; padding-bottom: 3px; }
+.floatnav a:hover { text-decoration: none; }
+.floatnav .navmark { font-family: var(--cond); font-weight: 700; font-size: 18px; letter-spacing: -.01em; color: var(--ink); margin-right: 10px; }
+.floatnav .sep { width: 1px; height: 18px; background: var(--rule); margin: 0 8px 0 2px; }
+.navlinks { position: relative; display: flex; }
+.navlinks a { position: relative; z-index: 1; color: var(--ink-2); font-size: 14px; padding: 7px 13px; border-radius: 999px; transition: color .2s; }
+.navlinks a:hover, .navlinks a.active { color: var(--ink); }
+.navlinks a.active::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--red); }
+.navpill { position: absolute; top: 0; height: 100%; border-radius: 999px; background: rgba(255,255,255,.07); opacity: 0; pointer-events: none;
+  transition: left .28s cubic-bezier(.2,.9,.3,1), width .28s cubic-bezier(.2,.9,.3,1), opacity .2s; }
+.navcount { font-size: 12px; color: var(--ink-3); padding: 0 10px; }
+.navcount b { color: var(--ink-2); font-weight: 500; }
+.navstar { display: inline-flex; align-items: stretch; margin-left: 4px; border-radius: 999px; overflow: hidden; background: var(--red); color: #fff;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.08) inset, 0 4px 16px rgba(220,31,58,.35); transition: box-shadow .2s, transform .2s; }
+.navstar:hover { box-shadow: 0 0 0 1px rgba(255,255,255,.18) inset, 0 6px 22px rgba(220,31,58,.55); transform: translateY(-1px); }
+.navstar .mark-github { display: inline-flex; align-items: center; padding: 7px 10px 7px 12px; }
+.navstar .cnt { display: inline-flex; align-items: center; gap: 4px; padding: 7px 13px 7px 11px; font-size: 13px; background: rgba(0,0,0,.18); }
+.starcount { font-weight: 500; }
+.floatnav svg, .starcard svg { width: 15px; height: 15px; fill: currentColor; flex: none; }
+
+/* flex: none, or the flex rail shrinks the card when the list is long. */
+.starcard { position: relative; display: block; flex: none; overflow: hidden; margin: -16px 0 24px; padding: 13px 14px 12px; border-radius: 10px;
+  color: var(--ink); background: linear-gradient(160deg, rgba(220,31,58,.16), rgba(220,31,58,.05)); border: 1px solid rgba(220,31,58,.5);
+  transition: border-color .2s, transform .2s, box-shadow .2s; }
+.starcard:hover { text-decoration: none; border-color: var(--red); transform: translateY(-1px); box-shadow: 0 8px 26px rgba(220,31,58,.22); }
+.starcard::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.13) 50%, transparent 65%);
+  translate: -120% 0; animation: sheen 7s ease-in-out 2s infinite; pointer-events: none; }
+@keyframes sheen { 0%, 80% { translate: -120% 0; } 100% { translate: 120% 0; } }
+.starcard .top { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-weight: 700; font-size: 14.5px; }
+.starcard .badge { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 500; padding: 2px 8px; border-radius: 999px; background: var(--red); color: #fff; }
+.starcard .sub { display: block; margin-top: 5px; font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }
 
 @media (max-width: 1100px) {
-  .bench { grid-template-columns: minmax(0, 1fr); padding: 24px 20px; gap: 36px; }
+  .bench { grid-template-columns: minmax(0, 1fr); padding: 84px 20px 24px; gap: 36px; }
   .rail { order: 3; position: static; max-height: none; }
   .band { grid-template-columns: minmax(0, 1fr); padding: 56px 20px; gap: 24px; }
 }
+@media (max-width: 760px) {
+  .navcount, .floatnav .sep { display: none; }
+}
 @media (max-width: 480px) {
-  .floatnav { gap: 0; padding-left: 12px; }
-  .floatnav a { padding: 6px 7px; }
-  .floatnav .navmark { display: none; }
+  .floatnav { padding-left: 12px; }
+  .navlinks a { padding: 7px 8px; }
+  .floatnav .navmark { margin-right: 4px; }
   .plates { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .floatnav, .tipcard { transition: none; }
+  .floatnav, .navpill, .navstar, .starcard, .tipcard { transition: none; }
+  .starcard::after { animation: none; }
   .tipcard { scale: 1; filter: none; }
 }
