@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { param, SOFT_BANDS } from "./fixtures.ts";
-import { defaultTexts, lanesOf, normalizeText } from "./values.ts";
+import { defaultTexts, lanesOf, normalizeText, tickLabels } from "./values.ts";
 
 test("a number is clamped, snapped to the step and printed without float noise", () => {
   const p = param({ min: 0.05, max: 1, step: 0.01 });
@@ -40,6 +40,19 @@ test("a vec param takes one number per lane", () => {
   const p = param({ type: "vec2f", control: "point", lanes: [0.5, 0.5] });
   assert.equal(normalizeText(p, "0.25, 2"), "0.25,1");
   assert.equal(normalizeText(p, "0.25"), null);
+});
+
+test("tick labels appear only when a whole-number range has at most 12 steps", () => {
+  const range = (min: number, max: number, step = 1) => tickLabels(param({ type: "u32", control: "int", min, max, step }));
+  assert.equal(range(0, 12).length, 13);
+  assert.deepEqual(range(0, 13), []);
+  assert.deepEqual(range(2, 8, 2), ["2", "4", "6", "8"]);
+  assert.deepEqual(range(0, 1, 0.25), []);
+});
+
+test("a toggle packs as 0 or 1, from either spelling in a link", () => {
+  const p = param({ type: "u32", control: "toggle", min: 0, max: 1, step: 1 });
+  assert.deepEqual(["0", "1", "false", "true"].map((raw) => lanesOf(p, normalizeText(p, raw)!)), [[0], [1], [0], [1]]);
 });
 
 test("defaults come from the resolved lanes in controls.json", () => {
