@@ -331,7 +331,8 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let t = fract(frame.time / 6.0);
   let p = aspect_uv(px);
   let north = vec2f(-params.spacing, 0.0);
-  let south = vec2f(params.spacing, 0.0) + aspect_uv(frame.pointer * frame.resolution);
+  // The pole sits exactly under the cursor; offline renders hold the pointer at the centre.
+  let south = aspect_uv(frame.pointer * frame.resolution);
   let polarity = select(-1.0, 1.0, params.repel == 1u);
 
   let grid = p * params.density;
