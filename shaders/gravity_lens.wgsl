@@ -8,7 +8,7 @@ struct Params {
   rings: vec3f,
   // @color default(#35507f) label("Floor")
   floor_tint: vec3f,
-  // @range(0.1, 0.3) default(0.19) label("Mass")
+  // @range(0.06, 0.2) default(0.12) label("Mass")
   mass: f32,
   // @range(3, 12) default(7) label("Ring density")
   density: f32,
@@ -60,30 +60,35 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let d = p - hole;
   let r = max(length(d), 0.001);
   let einstein = params.mass;
-  let shadow = 0.56 * einstein;
+  let shadow = 0.18 * einstein;
+  let pixel = 1.0 / min(frame.resolution.x, frame.resolution.y);
 
-  // Point-mass lens: the ray is pulled toward the hole by einstein^2 / r.
-  let source = p - d * (einstein * einstein / (r * r));
-  var col = scene(source, t);
-  // Light piles up near the Einstein radius.
-  col *= 1.0 + 0.5 * exp(-abs(r - einstein) * 28.0);
-  col *= smoothstep(shadow, shadow * 1.18, r);
+  // Point-mass pull of einstein^2 / r, faded with distance so the far scene stays straight.
+  let reach = 3.0 * einstein;
+  let pull = einstein * einstein / (r * r) / (1.0 + r * r / (reach * reach));
+  var col = scene(p - d * pull, t);
+  // Light piles up near the Einstein radius and is swallowed close to the hole, which also
+  // hides the aliasing where the image is compressed hardest.
+  col *= 1.0 + 0.3 * exp(-abs(r - einstein) * 28.0);
+  col *= smoothstep(shadow, shadow * 3.0, r);
 
-  // A thin accretion disc seen nearly edge on, brighter on the approaching side.
+  // A small accretion disc seen nearly edge on, brighter on the approaching side.
   let q = rot2(d, -0.22);
   let e = vec2f(q.x, q.y * 4.2);
-  let er = length(e) / einstein;
+  let er = length(e) / shadow;
   let angle = atan2(e.y, e.x);
-  let band = smoothstep(0.7, 0.95, er) * (1.0 - smoothstep(1.1, 2.1, er));
-  let swirl = 0.7 + 0.3 * sin(3.0 * angle + 9.0 * er - TAU * t) * sin(5.0 * angle - 4.0 * er - TAU * t);
+  let band = smoothstep(1.3, 1.9, er) * (1.0 - smoothstep(2.2, 4.8, er));
+  let swirl = 0.7 + 0.3 * sin(3.0 * angle + 4.0 * er - TAU * t) * sin(5.0 * angle - 2.0 * er - TAU * t);
   // The far half of the disc is hidden by the shadow; the near half crosses in front.
-  let in_front = max(1.0 - step(0.0, q.y), step(shadow, r));
+  let outside = smoothstep(shadow - pixel, shadow + pixel, r);
+  let in_front = max(1.0 - step(0.0, q.y), outside);
   let doppler = 1.0 - 0.6 * q.x / max(length(q), 0.001);
-  let hot = mix(params.rings, vec3f(1.0, 0.96, 0.9), exp(-3.0 * abs(er - 1.0)));
-  col += hot * band * swirl * doppler * in_front * params.glow * 0.75;
+  let hot = mix(params.rings, vec3f(1.0, 0.96, 0.9), exp(-1.2 * abs(er - 1.8)));
+  col += hot * band * swirl * doppler * in_front * params.glow * 0.6;
 
-  let photon = exp(-abs(r - shadow * 1.12) * 150.0) + 0.3 * exp(-abs(r - shadow * 1.12) * 30.0);
-  col += mix(params.rings, vec3f(1.0), 0.6) * photon * params.glow * 0.8 * step(shadow, r);
+  let rim = (r - shadow - 1.5 * pixel) / (0.0015 + pixel);
+  let photon = 1.6 * exp(-rim * rim) + 0.25 * exp(-abs(r - shadow) * 70.0);
+  col += mix(params.rings, vec3f(1.0), 0.7) * photon * params.glow * outside;
 
   col = col / (1.0 + 0.18 * col);
   col *= 1.0 - 0.3 * dot(p, p);
