@@ -61,6 +61,20 @@ priv fn cmd_render(only: [str]) -> bool needs { std.sys.Fs, std.sys.Stdio, std.s
     true
 }
 
+priv fn cmd_index() -> bool needs { std.sys.Fs } fails { BuildError, std.sys.IoError, std.Malformed } {
+    let shaders: Vec<(str, str)> = []
+    for f in shader_files("shaders")? { shaders.push((f.0.clone(), std.sys.Fs.read_text(f.1)?)) }
+    let rendered: Vec<str> = []
+    if std.sys.Fs.exists(SITE_DATA)? {
+        for e in std.sys.Fs.list(SITE_DATA)? {
+            if std.sys.Fs.exists(std.path.join(std.path.join(SITE_DATA, e.name), "still.png"))? { rendered.push(e.name.clone()) }
+        }
+    }
+    let ix = build_index(shaders, rendered, LOOP_FPS)?
+    std.sys.write_text(std.path.join(SITE_DATA, "index.json"), std.json.encode(ix))?
+    true
+}
+
 priv const SOURCES_PATH: str = "serum/sources.blood"
 
 priv fn cmd_gen(check_only: bool) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { BuildError, std.sys.IoError, std.Malformed } {
@@ -107,6 +121,13 @@ pub fn main() -> u8 fails { std.sys.IoError, std.Malformed } {
                 _ => ?,
             },
             "render" => try { cmd_render(rest)? } catch {
+                BuildError { id, msg } => {
+                    std.sys.Stdio.eprintln("FAIL $id: $msg")
+                    false
+                }
+                _ => ?,
+            },
+            "index" if rest.len() == 0 => try { cmd_index()? } catch {
                 BuildError { id, msg } => {
                     std.sys.Stdio.eprintln("FAIL $id: $msg")
                     false
