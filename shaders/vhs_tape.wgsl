@@ -26,9 +26,13 @@ fn scene(s: vec2f, t: f32) -> vec3f {
   c += vec3f(0.35, 0.18, 0.05) * exp(-7.0 * from_sun);
   c = mix(c, vec3f(1.0, 0.9, 0.55), 1.0 - smoothstep(0.125, 0.135, from_sun));
 
-  let ridge = horizon - 0.02 - 0.13 * vnoise(vec2f(s.x * 6.0, 4.0)) * smoothstep(0.3, 0.75, s.x);
-  if s.y > ridge && s.y < horizon {
-    c = vec3f(0.16, 0.07, 0.22);
+  // scene runs eight times a pixel, so each noise lookup is gated to the rows it can change.
+  // The ridge never rises more than 0.15 above the horizon.
+  if s.y > horizon - 0.15 && s.y < horizon {
+    let ridge = horizon - 0.02 - 0.13 * vnoise(vec2f(s.x * 6.0, 4.0)) * smoothstep(0.3, 0.75, s.x);
+    if s.y > ridge {
+      c = vec3f(0.16, 0.07, 0.22);
+    }
   }
   if s.y >= horizon {
     let deep = (s.y - horizon) / (1.0 - horizon);
@@ -40,9 +44,11 @@ fn scene(s: vec2f, t: f32) -> vec3f {
   }
 
   // Headland, tower and lamp.
-  let land = 0.72 - 0.09 * smoothstep(0.62, 0.8, s.x) + 0.02 * vnoise(vec2f(s.x * 30.0, 9.0));
-  if s.x > 0.62 && s.y > land && s.y < 0.8 + 0.05 * smoothstep(0.62, 0.9, s.x) {
-    c = vec3f(0.05, 0.03, 0.09);
+  if s.x > 0.62 && s.y > 0.63 && s.y < 0.85 {
+    let land = 0.72 - 0.09 * smoothstep(0.62, 0.8, s.x) + 0.02 * vnoise(vec2f(s.x * 30.0, 9.0));
+    if s.y > land && s.y < 0.8 + 0.05 * smoothstep(0.62, 0.9, s.x) {
+      c = vec3f(0.05, 0.03, 0.09);
+    }
   }
   let lamp = vec2f(0.79, 0.34);
   let half_width = 0.014 + 0.05 * (s.y - 0.36) * 0.5625;
@@ -134,15 +140,17 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
 
   // Tape keeps far less colour detail than brightness: sharp luma, chroma smeared from the left.
   let sharp = scene(s, t);
-  let soft_side = scene(s - vec2f(0.004, 0.0), t);
-  let y = mix(luma(sharp), luma(soft_side), 0.35);
+  var soft_luma = 0.0;
   var chroma = vec3f(0.0);
   for (var i = 0; i < 6; i++) {
     let lag = (f32(i) * 0.008 + 0.004) * params.bleed;
     let tap = scene(s - vec2f(lag, 0.0), t);
     chroma += tap - vec3f(luma(tap));
+    // The nearest chroma tap doubles as the luma softening sample.
+    if i == 0 { soft_luma = luma(tap); }
   }
   chroma /= 6.0;
+  let y = mix(luma(sharp), soft_luma, 0.35);
   var c = vec3f(y) + chroma * params.saturation;
   let fringe = scene(s + vec2f(0.007 * params.bleed, 0.0), t);
   c.r += (fringe.r - sharp.r) * 0.35;
