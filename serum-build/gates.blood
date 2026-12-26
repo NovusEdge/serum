@@ -120,7 +120,10 @@ pub fn check_source(id: str, source: str) -> Report {
         }
     }
     let params = schema.params()
-    r.controls = params.len()
+    // Hidden params are written by the host and draw no control.
+    for p in params {
+        if p.control != .Hidden { r.controls += 1 }
+    }
     if r.controls < 3 || r.controls > 9 { r.errors.push("has ${r.controls} controls; needs 3 to 9") }
     for p in params {
         if p.inferred { r.errors.push("param ${p.name} has no annotation; give it a range or control") }
