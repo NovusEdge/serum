@@ -29,6 +29,8 @@ export function encodeState(id: string, controls: Controls, texts: Texts): strin
   const q = new URLSearchParams({ s: id });
   const defaults = defaultTexts(controls);
   for (const p of controls.params) {
+    // Hidden params belong to the host (the pointer trail), never to a link.
+    if (p.control === "hidden") continue;
     const text = texts.get(p.key);
     if (text === undefined || text === defaults.get(p.key)) continue;
     q.set(p.key, p.control === "color" ? text.slice(1) : text);

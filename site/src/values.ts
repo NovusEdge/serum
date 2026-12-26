@@ -15,7 +15,7 @@ export function laneKind(type: string): "f32" | "i32" | "u32" {
   throw new Error(`unknown uniform type ${type}`);
 }
 
-function stepDecimals(step: number): number {
+export function stepDecimals(step: number): number {
   const s = String(step);
   const exp = /e-(\d+)$/.exec(s);
   if (exp) return Math.min(6, Number(exp[1]));
@@ -95,4 +95,11 @@ export function defaultText(p: Param): string {
 
 export function defaultTexts(c: Controls): Texts {
   return new Map(c.params.map((p) => [p.key, defaultText(p)]));
+}
+
+/** Labels under a whole-number slider; none when more than 12 steps would crowd the track. */
+export function tickLabels(p: Param): string[] {
+  if (p.step < 1) return [];
+  const steps = Math.floor((p.max - p.min) / p.step);
+  return steps > 12 ? [] : Array.from({ length: steps + 1 }, (_, i) => String(p.min + i * p.step));
 }
