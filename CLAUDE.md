@@ -14,7 +14,7 @@ A curated library of WGSL shaders for Blood's `pkg/shader`, built with Blood 0.0
 
 - `tier` is `useful` or `showpiece`.
 - `category` is `background`, `texture`, `pattern`, `ui` or `showpiece`.
-- `period` is the loop length in seconds. Shaders tagged `animated` must have it; static ones must not.
+- `period` is the loop length in seconds. Shaders tagged `animated` must have it. Static shaders must not.
 
 ## Rules
 
