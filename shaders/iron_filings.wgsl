@@ -68,7 +68,7 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     }
   }
 
-  let tooth = fbm(p * 90.0, 3u) - 0.5;
+  let tooth = fbm(p * 90.0, 3) - 0.5;
   let vignette = 1.0 - 0.18 * dot(p, p);
   var c = params.paper * (vignette + 0.07 * tooth);
   c = mix_oklab(c, params.iron, cover);

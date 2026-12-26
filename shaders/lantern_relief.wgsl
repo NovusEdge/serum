@@ -77,7 +77,7 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let half_way = normalize(l + vec3f(0.0, 0.0, 1.0));
   let spec = 0.18 * pow(max(dot(n, half_way), 0.0), 30.0);
   let cell = floor(q);
-  let mottle = 0.86 + 0.2 * hash12(cell + 71.0) + 0.16 * (fbm(q * 7.0, 3u) - 0.5);
+  let mottle = 0.86 + 0.2 * hash12(cell + 71.0) + 0.16 * (fbm(q * 7.0, 3) - 0.5);
   let occlusion = 0.6 + 0.4 * clamp(h / (0.2 * params.relief), 0.0, 1.0);
 
   let albedo = srgb_to_linear(params.stone) * mottle;
