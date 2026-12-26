@@ -8,13 +8,13 @@ struct Params {
   glow: vec3f,
   // @color default(#ffd27a) label("Windows")
   window: vec3f,
-  // @range(1, 5) default(4) @int label("Coarseness")
+  // @range(1, 5) default(3) @int label("Coarseness")
   coarseness: u32,
   // @range(0.1, 0.8) default(0.26) label("Focus size")
   focus: f32,
-  // @range(3, 16) default(5) @int label("Colour steps")
+  // @range(3, 16) default(8) @int label("Brightness steps")
   steps: u32,
-  // @range(0, 1) default(0.8) label("Dither")
+  // @range(0, 1) default(0.6) label("Dither")
   dither: f32,
 }
 
@@ -111,11 +111,25 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     level -= 1u;
   }
 
-  var c = scene(aspect_uv(sample_px), t);
-  if level > 0u {
+  var c = vec3f(0.0);
+  if level == 0u {
+    c = scene(aspect_uv(sample_px), t);
+  } else {
+    // A block takes the mean of four taps; one tap at its centre makes lit windows flicker
+    // in and out as whole blocks.
+    for (var k = 0; k < 4; k++) {
+      let tap = vec2f(f32(k % 2), f32(k / 2)) - 0.5;
+      c += 0.25 * scene(aspect_uv(sample_px + tap * 0.5 * size), t);
+    }
     let n = f32(params.steps - 1u);
     let bias = (bayer4(px / size) - 0.5) * params.dither;
-    c = floor(clamp(c, vec3f(0.0), vec3f(1.0)) * n + 0.5 + bias) / n;
+    // Only the brightest channel is stepped and the others follow it, which keeps the hue.
+    // Stepping each channel alone turns the dark sky into grey and green blocks.
+    c = clamp(c, vec3f(0.0), vec3f(1.0));
+    let peak = max(max(c.r, c.g), max(c.b, 0.001));
+    // Steps are even in the square root, so the dark water keeps more of them than black.
+    let stepped = floor(sqrt(peak) * n + 0.5 + bias) / n;
+    c *= stepped * stepped / peak;
   }
   return vec4f(clamp(c, vec3f(0.0), vec3f(1.0)), 1.0);
 }
