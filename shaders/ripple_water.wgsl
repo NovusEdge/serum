@@ -63,29 +63,9 @@ fn ring_packet(q: vec2f, s: vec4f, slot: f32) -> vec2f {
   return off_hand / d * amp * cos(75.0 * off) * exp(-off * off * 500.0);
 }
 
-// Two arms trailing from the newest sample while the hand moves fast.
-fn bow_wake(q: vec2f) -> vec2f {
-  let head = params.trail0;
-  let tail = params.trail3;
-  if head.z >= 0.4 || tail.z - head.z >= 0.4 { return vec2f(0.0); }
-  let at = aspect_uv(head.xy * frame.resolution);
-  let travel = at - aspect_uv(tail.xy * frame.resolution);
-  if length(travel) <= 0.02 { return vec2f(0.0); }
-  let v = normalize(travel);
-  let side = vec2f(-v.y, v.x);
-  let rel = q - at;
-  let behind = -dot(rel, v);
-  let lateral = dot(rel, side);
-  let f = abs(lateral) - 0.36 * behind;
-  let amp = 0.2 * smoothstep(0.45, 1.8, head.w) * (1.0 - smoothstep(0.1, 0.4, head.z))
-    * smoothstep(0.0, 0.08, behind) * exp(-3.5 * behind);
-  return normalize(sign(lateral) * side + 0.36 * v) * amp * cos(80.0 * f) * exp(-f * f * 700.0);
-}
-
 // Slope added by the hand's recent path. Written out per slot: a loop would need an array.
 fn hand_wake(q: vec2f) -> vec2f {
-  let g = bow_wake(q)
-    + ring_packet(q, params.trail0, 0.0)
+  let g = ring_packet(q, params.trail0, 0.0)
     + ring_packet(q, params.trail1, 1.0)
     + ring_packet(q, params.trail2, 2.0)
     + ring_packet(q, params.trail3, 3.0)
