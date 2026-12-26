@@ -1,0 +1,31 @@
+namespace serum_build
+
+@derive(std.Json, Eq, Show)
+pub struct IndexEntry { pub id: str, pub name: str, pub about: str, pub tier: str, pub category: str, pub period: Option<f64>, pub frames: u64 }
+
+@derive(std.Json, Eq, Show)
+pub struct Index { pub fps: u64, pub width: u64, pub height: u64, pub shaders: Vec<IndexEntry> }
+
+priv fn tier_name(t: Tier) -> str {
+    match t { .Useful => "useful", .Showpiece => "showpiece" }
+}
+
+/// One entry per shader, in the order given. `rendered` holds the ids with a directory in
+/// `site/data/`; a shader missing from it fails the index, so a failed or cancelled render job
+/// cannot ship a gallery with a card missing.
+pub fn build_index(shaders: [(str, str)], rendered: [str], fps: u64) -> Index fails { BuildError } {
+    let entries: Vec<IndexEntry> = []
+    for s in shaders {
+        let id = s.0
+        if !rendered.any(|r| r == id) { fail BuildError { id: id.clone(), msg: "no render in site/data/$id" } }
+        let sh = try { shader.load_source(id, s.1)? } catch { e => fail BuildError { id: id.clone(), msg: "load: ${e.msg}" } }
+        let schema = sh.schema()
+        let h = parse_header(id, s.1, schema.animated())?
+        let frames = match h.period { .Some(p) => loop_times(p, fps).len(), .None => 0 }
+        entries.push(IndexEntry {
+            id: id.clone(), name: schema.meta.name.clone(), about: schema.meta.about.clone(),
+            tier: tier_name(h.tier), category: h.category.clone(), period: h.period, frames,
+        })
+    }
+    Index { fps, width: LOOP_W, height: LOOP_H, shaders: entries }
+}

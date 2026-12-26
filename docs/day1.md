@@ -78,3 +78,18 @@ Decides: the native gallery app can be built on `pkg/ui` on this laptop.
 On the laptop, headless Chromium 158 also returned no adapter with the first three flag sets. Headed Chromium on the same machine, with the first flag set, returned an adapter (vendor `intel`, architecture `gen-12lp`), so the probe page itself works.
 
 Decides: there is no known way yet to get WebGPU on a runner, so CI cannot gate the web gallery's live rendering. Not tried: headed Chrome under `xvfb-run`, which is the next thing to test.
+
+## 5. WebGPU in Chrome on lavapipe
+
+[run 51994091743](https://github.com/NovusEdge/serum/actions/runs/51994091743): Chrome for Testing 159.0.8154.112, `ubuntu-latest`, Mesa lavapipe (LLVM 22.1.2). `VK_ICD_FILENAMES` is set to the lavapipe ICD, and `vulkaninfo` reports `llvmpipe` as the device in every job.
+
+| Mode | Flags | `navigator.gpu` | Adapter |
+|---|---|---|---|
+| `--headless=new` | `--enable-unsafe-webgpu --enable-features=Vulkan` | yes | no |
+| `--headless=new` | `--enable-unsafe-webgpu --enable-features=Vulkan --use-vulkan=native --use-angle=vulkan` | yes | no |
+| `--headless=new` | `--enable-unsafe-webgpu --enable-features=Vulkan,VulkanFromANGLE --use-angle=vulkan --ignore-gpu-blocklist` | yes | no |
+| headed, `xvfb-run` | `--enable-unsafe-webgpu --enable-features=Vulkan` | yes | no |
+| headed, `xvfb-run` | `--enable-unsafe-webgpu --enable-features=Vulkan --use-vulkan=native --use-angle=vulkan` | yes | no |
+| headed, `xvfb-run` | `--enable-unsafe-webgpu --enable-features=Vulkan,VulkanFromANGLE --use-angle=vulkan --ignore-gpu-blocklist` | yes | no |
+
+Decides: the CPU and GPU agreement check runs on the laptop in headed Chromium, which returned an adapter in check 4, before a shader batch merges.

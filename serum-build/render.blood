@@ -1,0 +1,62 @@
+namespace serum_build
+
+pub const LOOP_W: u64 = 320
+pub const LOOP_H: u64 = 180
+pub const LOOP_FPS: u64 = 24
+
+/// `round(period * fps)` frame times, at least one, evenly spaced over [0, period). The frame at
+/// t = period equals the frame at t = 0, so leaving it out makes the loop seamless.
+pub fn loop_times(period: f64, fps: u64) -> Vec<f32> {
+    let n = std.num.max(1.0, std.f64.round(period * fps.to_f64())).to_u64()
+    [(i.to_f64() * period / n.to_f64()).to_f32() for i in 0..n]
+}
+
+pub fn frame_name(i: u64) -> str {
+    let digits = "$i"
+    while digits.len() < 4 { digits = "0$digits" }
+    "frames/$digits.png"
+}
+
+pub struct RenderOut { pub texts: Vec<(str, str)>, pub pngs: Vec<(str, Vec<u8>)>, pub frames: u64 }
+
+pub struct FrameJob { pub id: str, pub source: str, pub w: u64, pub h: u64, pub t: f32 }
+
+// par_map's closure captures nothing, so each task loads its own Shader from the source in its
+// job. Loading takes milliseconds; one render_cpu frame takes 0.1 to 15 s.
+priv fn render_png(j: FrameJob) -> Result<Vec<u8>, str> {
+    let sh = try { shader.load_source(j.id, j.source)? } catch { e => return .Err("load: ${e.msg}") }
+    let rgba = render(sh, shader.default_values(sh.schema()), j.w, j.h, j.t)?
+    try { .Ok(image.png_encode(image.Image { w: j.w.to_u32(), h: j.h.to_u32(), pixels: rgba })?) } catch { e => .Err("png: ${e}") }
+}
+
+/// Everything `site/data/<id>/` holds for one shader, at the default slider values.
+/// `still.png` is frame 0 for an animated shader and the only render for a static one.
+pub fn render_outputs(id: str, source: str, w: u64, h: u64, fps: u64) -> RenderOut needs { std.tasks.Tasks } fails { BuildError } {
+    let sh = try { shader.load_source(id, source)? } catch { e => fail BuildError { id: id.clone(), msg: "load: ${e.msg}" } }
+    let schema = sh.schema()
+    let header = parse_header(id, source, schema.animated())?
+    let defaults = shader.default_values(schema)
+    let default_texts: Vec<str> = [p.default.clone() for p in schema.params()]
+    let out = RenderOut {
+        texts: [
+            ("source.wgsl", source.clone()),
+            ("runtime.json", shader.runtime_config(sh, defaults, 0.0, header.period.is_some())),
+            ("controls.json", shader.controls_json(sh, defaults, default_texts)),
+        ],
+        pngs: [],
+        frames: 0,
+    }
+    let times: Vec<f32> = match header.period { .Some(p) => loop_times(p, fps), .None => [0.0] }
+    let jobs = [FrameJob { id: id.clone(), source: source.clone(), w, h, t } for t in times]
+    let pngs = std.tasks.par_map(jobs, |j| render_png(j))
+    for i in 0..pngs.len() {
+        let png = match pngs[i] {
+            .Ok(b) => b.clone(),
+            .Err(m) => fail BuildError { id: id.clone(), msg: "frame $i (t = ${times[i]}): $m" },
+        }
+        if i == 0 { out.pngs.push(("still.png", png.clone())) }
+        if header.period.is_some() { out.pngs.push((frame_name(i), png)) }
+    }
+    if header.period.is_some() { out.frames = pngs.len() }
+    out
+}

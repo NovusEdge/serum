@@ -1,0 +1,94 @@
+name: render
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [shaders/**, serum-build/**, package.lock, .github/workflows/render.yml]
+  # PRs render too, so a shader batch can be graded from its loops before it merges.
+  pull_request:
+    paths: [shaders/**, serum-build/**, package.lock, .github/workflows/render.yml]
+permissions:
+  contents: read
+concurrency:
+  group: render-${{ github.ref }}
+  # A cancelled job saves no cache, so never cancel a render of main.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      ids: ${{ steps.ids.outputs.ids }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: ids
+        run: echo "ids=$(ls shaders/*.wgsl | xargs -n1 basename -s .wgsl | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+
+  render:
+    needs: list
+    runs-on: ubuntu-latest
+    # The slowest measured shader needs about 14 min for one loop on the laptop's 8 threads
+    # (docs/day1.md); a runner has 4 vCPUs. A shader that overruns this gets a shorter period.
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        id: ${{ fromJSON(needs.list.outputs.ids) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: anomalyco/blood/.github/actions/setup-blood@f3fc22cb0beab5bef698feaf274a7d472deb61af # v0.0.23
+        id: blood
+        with:
+          version: 0.0.23
+      # Keyed on everything that changes a render: the shader, the renderer and Blood itself.
+      - uses: actions/cache@v6
+        id: render-cache
+        with:
+          path: site/data/${{ matrix.id }}
+          key: render-${{ matrix.id }}-${{ steps.blood.outputs.version }}-${{ hashFiles(format('shaders/{0}.wgsl', matrix.id), 'serum-build/**', 'package.lock') }}
+      # setup-blood caches ~/.cache/blood/pkgs, but 0.0.23 fetches into v1/pkgs.
+      - if: steps.render-cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/blood/v1/pkgs
+          key: blood-v1-pkgs-${{ runner.os }}-${{ steps.blood.outputs.version }}-${{ hashFiles('package.lock') }}
+      - if: steps.render-cache.outputs.cache-hit != 'true'
+        run: blood pkg fetch
+      - if: steps.render-cache.outputs.cache-hit != 'true'
+        run: blood run --release serum_build.main -- render ${{ matrix.id }}
+      # Uploading site/data (which holds only this shader) keeps the id directory in the
+      # artifact, so the assemble job can merge every artifact into one tree.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: render-${{ matrix.id }}
+          path: site/data
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  assemble:
+    needs: render
+    # Run even when a render job failed, so `index` names the missing shader in the log.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: anomalyco/blood/.github/actions/setup-blood@f3fc22cb0beab5bef698feaf274a7d472deb61af # v0.0.23
+        id: blood
+        with:
+          version: 0.0.23
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/blood/v1/pkgs
+          key: blood-v1-pkgs-${{ runner.os }}-${{ steps.blood.outputs.version }}-${{ hashFiles('package.lock') }}
+      - run: blood pkg fetch
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: render-*
+          path: site/data
+          merge-multiple: true
+      - run: blood run --release serum_build.main -- index
+      - uses: actions/upload-artifact@v7
+        with:
+          name: site-data
+          path: site/data
+          compression-level: 0

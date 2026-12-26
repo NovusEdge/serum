@@ -1,0 +1,67 @@
+namespace serum_build
+
+// period(0.25) at 24 fps is 6 frames, so the loop test renders 6 tiny frames.
+priv const ANIM: str = "// @shader name(\"Anim\") tags(animated)\n// @serum tier(useful) category(background) period(0.25)\nstruct Params {\n  // @range(0, 2) default(1)\n  speed: f32,\n  // @color default(#102030)\n  base: vec3f,\n  // @range(0, 1) default(0.5)\n  glow: f32,\n}\nfn shade(uv: vec2f, px: vec2f) -> vec4f {\n  let w = 0.5 + 0.5 * cos(TAU * (uv.x + frame.time * 4.0));\n  return vec4f(params.base + params.glow * w, 1.0);\n}\n"
+
+test "loop_times covers one period with no doubled frame" {
+    let t = loop_times(8.0, 24)
+    assert t.len() == 192
+    assert t[0] == 0.0
+    assert t[191] < 8.0
+    assert t[191] == (8.0f64 * 191.0 / 192.0).to_f32()
+}
+
+test "loop_times rounds a period that is not a whole number of frames" {
+    assert loop_times(6.5, 24).len() == 156
+    let t = loop_times(0.3, 24)
+    assert t.len() == 7
+    assert t[6] < 0.3
+}
+
+test "loop_times gives at least one frame" {
+    assert loop_times(0.01, 24).len() == 1
+}
+
+test "frame_name pads to four digits and grows past them" {
+    assert frame_name(7) == "frames/0007.png"
+    assert frame_name(12345) == "frames/12345.png"
+}
+
+test "a static shader renders a still and no frames" {
+    provide { std.tasks.PoolTasks } {
+        let out = render_outputs("ok", OK_STATIC, 16, 9, 24)?
+        assert out.frames == 0
+        assert out.pngs.len() == 1 && out.pngs[0].0 == "still.png"
+        let names = [f.0.clone() for f in out.texts]
+        assert names == ["source.wgsl", "runtime.json", "controls.json"]
+        assert out.texts[0].1 == OK_STATIC
+        assert out.texts[1].1.contains("\"play\":false")
+    }
+}
+
+test "an animated shader renders its loop in order, and the still is frame 0" {
+    provide { std.tasks.PoolTasks } {
+        let out = render_outputs("anim", ANIM, 16, 9, 24)?
+        assert out.frames == 6
+        assert out.pngs.len() == 7
+        assert out.pngs[0].0 == "still.png" && out.pngs[1].0 == "frames/0000.png" && out.pngs[6].0 == "frames/0005.png"
+        assert out.pngs[0].1 == out.pngs[1].1
+        assert out.texts[1].1.contains("\"play\":true")
+        // par_map must keep item order: frame 3 equals a sequential render at its own time.
+        let sh = shader.load_source("anim", ANIM)?
+        let rgba = match render(sh, shader.default_values(sh.schema()), 16, 9, loop_times(0.25, 24)[3]) {
+            .Ok(b) => b.clone(),
+            .Err(_) => [],
+        }
+        let png = image.png_encode(image.Image { w: 16, h: 9, pixels: rgba })?
+        assert out.pngs[4].1 == png
+    }
+}
+
+test "a shader with no @serum line is refused by id" {
+    provide { std.tasks.PoolTasks } {
+        let src = ANIM.replace("// @serum tier(useful) category(background) period(0.25)\n", "")
+        let failed = try { render_outputs("bare", src, 16, 9, 24)?; false } catch { BuildError { id, msg } => id == "bare" && msg.contains("@serum") }
+        assert failed
+    }
+}

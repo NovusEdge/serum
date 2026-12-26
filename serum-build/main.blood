@@ -38,6 +38,43 @@ priv fn cmd_check(only: [str]) -> bool needs { std.sys.Fs, std.sys.Stdio, std.ta
     !failed
 }
 
+priv const SITE_DATA: str = "site/data"
+
+priv fn cmd_render(only: [str]) -> bool needs { std.sys.Fs, std.sys.Stdio, std.sys.Clock, std.tasks.Tasks } fails { BuildError, std.sys.IoError, std.Malformed } {
+    let files = shader_files("shaders")?
+    for want in only {
+        if !files.any(|f| f.0 == want) { fail BuildError { id: want.clone(), msg: "no shader `$want` in shaders/" } }
+    }
+    for f in files {
+        if only.len() > 0 && !only.any(|want| want == f.0) { continue }
+        let t0 = std.sys.Clock.now()
+        let out = render_outputs(f.0, std.sys.Fs.read_text(f.1)?, LOOP_W, LOOP_H, LOOP_FPS)?
+        let dir = std.path.join(SITE_DATA, f.0)
+        // A shorter loop must not leave frames from a longer one behind.
+        if std.sys.Fs.exists(dir)? { std.sys.Fs.remove_tree(dir)? }
+        std.sys.Fs.make_dir_all(if out.frames > 0 { std.path.join(dir, "frames") } else { dir })?
+        for t in out.texts { std.sys.write_text(std.path.join(dir, t.0), t.1)? }
+        for p in out.pngs { std.sys.Fs.write(std.path.join(dir, p.0), p.1)? }
+        let secs = (std.sys.Clock.now() - t0).to_f64() / 1e9
+        std.sys.Stdio.eprintln("rendered ${f.0}: ${out.frames} frames in $secs s")
+    }
+    true
+}
+
+priv fn cmd_index() -> bool needs { std.sys.Fs } fails { BuildError, std.sys.IoError, std.Malformed } {
+    let shaders: Vec<(str, str)> = []
+    for f in shader_files("shaders")? { shaders.push((f.0.clone(), std.sys.Fs.read_text(f.1)?)) }
+    let rendered: Vec<str> = []
+    if std.sys.Fs.exists(SITE_DATA)? {
+        for e in std.sys.Fs.list(SITE_DATA)? {
+            if std.sys.Fs.exists(std.path.join(std.path.join(SITE_DATA, e.name), "still.png"))? { rendered.push(e.name.clone()) }
+        }
+    }
+    let ix = build_index(shaders, rendered, LOOP_FPS)?
+    std.sys.write_text(std.path.join(SITE_DATA, "index.json"), std.json.encode(ix))?
+    true
+}
+
 priv const SOURCES_PATH: str = "serum/sources.blood"
 
 priv fn cmd_gen(check_only: bool) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { BuildError, std.sys.IoError, std.Malformed } {
@@ -83,8 +120,22 @@ pub fn main() -> u8 fails { std.sys.IoError, std.Malformed } {
                 }
                 _ => ?,
             },
+            "render" => try { cmd_render(rest)? } catch {
+                BuildError { id, msg } => {
+                    std.sys.Stdio.eprintln("FAIL $id: $msg")
+                    false
+                }
+                _ => ?,
+            },
+            "index" if rest.len() == 0 => try { cmd_index()? } catch {
+                BuildError { id, msg } => {
+                    std.sys.Stdio.eprintln("FAIL $id: $msg")
+                    false
+                }
+                _ => ?,
+            },
             _ => {
-                std.sys.Stdio.eprintln("usage: serum-build check [id ...] | gen [--check] | golden [--update]")
+                std.sys.Stdio.eprintln("usage: serum-build check [id ...] | gen [--check] | golden [--update] | render [id ...] | index")
                 false
             }
         }

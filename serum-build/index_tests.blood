@@ -1,0 +1,25 @@
+namespace serum_build
+
+test "the index lists shaders in order with their loop sizes" {
+    let ix = build_index([("anim", ANIM), ("ok", OK_STATIC)], ["anim", "ok"], 24)?
+    assert ix.fps == 24 && ix.width == LOOP_W && ix.height == LOOP_H
+    assert ix.shaders.len() == 2
+    let a = ix.shaders[0]
+    assert a.id == "anim" && a.name == "Anim" && a.tier == "useful" && a.category == "background"
+    assert a.period == .Some(0.25) && a.frames == 6
+    let s = ix.shaders[1]
+    assert s.id == "ok" && s.period.is_none() && s.frames == 0 && s.category == "pattern"
+}
+
+test "the index json round-trips and writes null for a static shader's period" {
+    let ix = build_index([("ok", OK_STATIC)], ["ok"], 24)?
+    let text = std.json.encode(ix)
+    assert text.contains("\"period\":null")
+    let back: Index = std.json.decode(text)?
+    assert back == ix
+}
+
+test "a shader with no render fails the index by id" {
+    let failed = try { build_index([("anim", ANIM), ("ok", OK_STATIC)], ["anim"], 24)?; false } catch { BuildError { id, msg } => id == "ok" && msg.contains("no render") }
+    assert failed
+}
