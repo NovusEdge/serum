@@ -1,4 +1,8 @@
 docs/superpowers/
 .worktrees/
 .superpowers/
-site/
+.impeccable/questions/
+site/data/
+site/dist/
+site/node_modules/
+.build/

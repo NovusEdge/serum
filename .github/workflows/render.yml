@@ -3,10 +3,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [shaders/**, serum-build/**, package.lock, .github/workflows/render.yml]
+    paths: [shaders/**, serum-build/**, package.lock, .github/workflows/render.yml, site/scripts/encode-loops.ts, site/src/data.ts]
   # PRs render too, so a shader batch can be graded from its loops before it merges.
   pull_request:
-    paths: [shaders/**, serum-build/**, package.lock, .github/workflows/render.yml]
+    paths: [shaders/**, serum-build/**, package.lock, .github/workflows/render.yml, site/scripts/encode-loops.ts, site/src/data.ts]
 permissions:
   contents: read
 concurrency:
@@ -87,6 +87,23 @@ jobs:
           path: site/data
           merge-multiple: true
       - run: blood run --release serum_build.main -- index
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: command -v ffmpeg || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg; }
+      - run: node site/scripts/encode-loops.ts site/data
+      # Every MP4 must be yuv420p, hold `frames` frames and last one period.
+      - run: |
+          jq -r '.shaders[] | select(.frames > 0) | "\(.id) \(.frames) \(.period)"' site/data/index.json |
+          while read -r id frames period; do
+            f="site/data/$id/loop.mp4"
+            test -s "site/data/$id/loop.webp" || { echo "$id: no loop.webp"; exit 1; }
+            info=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=pix_fmt,nb_read_frames:format=duration -of csv=p=0 "$f" | tr '\n' ',')
+            echo "$id: $info $(stat -c %s "$f") bytes"
+            echo "$info" | grep -q "^yuv420p,$frames," || { echo "$id: expected yuv420p and $frames frames"; exit 1; }
+            awk -v d="$(echo "$info" | cut -d, -f3)" -v p="$period" 'BEGIN { exit !(d > p - 0.01 && d < p + 0.01) }' ||
+              { echo "$id: loop.mp4 does not last $period s"; exit 1; }
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: site-data
