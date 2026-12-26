@@ -8,7 +8,7 @@ struct Params {
   bell: vec3f,
   // @color default(#d46bff) label("Core")
   core: vec3f,
-  // @range(1, 5) default(4) @int label("Jellyfish")
+  // @range(1, 5) default(5) @int label("Jellyfish")
   count: u32,
   // @range(0.6, 1.4) default(1) label("Size")
   size: f32,
@@ -20,13 +20,14 @@ struct Params {
   motes: f32,
 }
 
-// x, y at frame 0 and scale.
+// x, share of the upward trip done at frame 0 (0.5 is mid-view), and scale. The trips are
+// staggered so that with all five, at least two bells are in view at every moment.
 fn place(i: u32) -> vec3f {
-  if (i == 0u) { return vec3f(-0.2, 0.16, 1.15); }
-  if (i == 1u) { return vec3f(0.43, -0.04, 0.82); }
-  if (i == 2u) { return vec3f(-0.62, -0.12, 0.56); }
-  if (i == 3u) { return vec3f(0.68, 0.3, 0.42); }
-  return vec3f(0.12, -0.3, 0.62);
+  if (i == 0u) { return vec3f(-0.2, 0.56, 1.15); }
+  if (i == 1u) { return vec3f(0.43, 0.4, 0.82); }
+  if (i == 2u) { return vec3f(-0.6, 0.85, 0.7); }
+  if (i == 3u) { return vec3f(0.68, 0.62, 0.42); }
+  return vec3f(0.1, 0.1, 0.92);
 }
 
 // One jellyfish in its own units, bell centred at the origin. Returns added light.
@@ -114,7 +115,7 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     let seed = f32(i) * 1.7;
     // One trip per period, wrapping while fully outside the view.
     let span = 0.5 + scale * (0.25 + 0.5 * params.reach);
-    let y = fract((at.y + span) / (2.0 * span) + t) * 2.0 * span - span;
+    let y = fract(at.y + t) * 2.0 * span - span;
     let beat = TAU * fract(t * f32(6u + i % 3u)) + seed * 2.0 + 0.6;
     let sway = 0.035 * (sin(TAU * t + seed) - sin(seed));
     let centre = vec2f(at.x + sway, y + 0.018 * sin(beat - 1.2));
