@@ -1,1 +1,1 @@
-Workspace { members: ["serum-build"] }
+Workspace { members: ["serum-build", "serum"] }

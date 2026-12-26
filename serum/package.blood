@@ -1,0 +1,6 @@
+/// `serum`: a curated library of generative WGSL shaders for `pkg/shader`.
+Package {
+    name: "serum"
+    deps: [Dep { name: "shader", source: .Blood }]
+    caps: []
+}

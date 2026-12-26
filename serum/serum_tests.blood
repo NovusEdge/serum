@@ -1,0 +1,23 @@
+namespace serum
+
+test "every listed shader loads and renders on the CPU" {
+    let ids = list()
+    assert ids.len() >= 2
+    for id in ids {
+        let sh = load(id)?
+        let out: Vec<u8> = []
+        sh.render_cpu(shader.default_values(sh.schema()), 8, 8, 0.5, mut out)?
+        assert out.len() == 256
+    }
+}
+
+test "sources round-trip quotes from the header" {
+    let .Some(src) = source("soft_bands") else { assert false; return }
+    assert src.contains("@shader name(\"")
+}
+
+test "an unknown id names the known ones" {
+    let r = try load("nope")
+    let .Err(e) = r else { assert false; return }
+    assert e.msg.contains("soft_bands")
+}

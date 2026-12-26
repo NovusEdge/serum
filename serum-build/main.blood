@@ -38,6 +38,22 @@ priv fn cmd_check(only: [str]) -> bool needs { std.sys.Fs, std.sys.Stdio, std.ta
     !failed
 }
 
+priv const SOURCES_PATH: str = "serum/sources.blood"
+
+priv fn cmd_gen(check_only: bool) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { BuildError, std.sys.IoError, std.Malformed } {
+    let entries: Vec<(str, str)> = []
+    for f in shader_files("shaders")? { entries.push((f.0.clone(), std.sys.Fs.read_text(f.1)?)) }
+    let text = sources_file(entries)
+    if !check_only {
+        std.sys.write_text(SOURCES_PATH, text)?
+        return true
+    }
+    let on_disk = if std.sys.Fs.exists(SOURCES_PATH)? { std.sys.Fs.read_text(SOURCES_PATH)? } else { "" }
+    if on_disk == text { return true }
+    std.sys.Stdio.eprintln("$SOURCES_PATH is out of date: run serum-build gen")
+    false
+}
+
 pub fn main() -> u8 fails { std.sys.IoError, std.Malformed } {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let args = std.os.args()
@@ -52,8 +68,16 @@ pub fn main() -> u8 fails { std.sys.IoError, std.Malformed } {
                 }
                 _ => ?,
             },
+            // A mistyped flag must not fall through to writing, or a CI staleness check would pass.
+            "gen" if rest.len() == 0 || (rest.len() == 1 && rest[0] == "--check") => try { cmd_gen(rest.len() == 1)? } catch {
+                BuildError { id, msg } => {
+                    std.sys.Stdio.eprintln("FAIL $id: $msg")
+                    false
+                }
+                _ => ?,
+            },
             _ => {
-                std.sys.Stdio.eprintln("usage: serum-build check [id ...]")
+                std.sys.Stdio.eprintln("usage: serum-build check [id ...] | gen [--check]")
                 false
             }
         }
