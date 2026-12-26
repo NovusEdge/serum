@@ -43,9 +43,9 @@ async function run(): Promise<Report> {
   const failed = (id: string, error: string): Result => ({ id, t: 0, pointer: CENTRE, psnr: 0, ok: false, error });
   const results: Result[] = missing.map((id) => failed(id, "not in index.json"));
   if (customPng !== null && entries.length !== 1) return { ok: false, adapter, results: [failed("", "png= needs exactly one id")] };
-  // `ids`, `t` and `png` belong to this page, so a shader param of the same name cannot be set here.
+  // `ids`, `t`, `png` and `run` (agree.sh's tag) belong to this page, so a shader param of the same name cannot be set here.
   const raw = rawValues(location.search);
-  for (const key of ["ids", "t", "png"]) raw.delete(key);
+  for (const key of ["ids", "t", "png", "run"]) raw.delete(key);
   for (const e of entries) {
     const checks: Check[] = [];
     if (customPng !== null) checks.push({ t: Math.fround(customT), url: customPng, pointer: CENTRE });
@@ -61,14 +61,17 @@ async function run(): Promise<Report> {
       const [controls, runtime] = await Promise.all([fetchControls(e.id), fetchRuntime(e.id)]);
       const texts = customPng !== null ? applyRaw(controls, raw) : defaultTexts(controls);
       const m = await mount(device, runtime, "rgba8unorm");
-      m.setParams(paramBytes(runtime, controls, texts));
-      for (const { t, url, pointer } of checks) {
-        const cpu = await decodePng(url);
-        const frame = { ...cpuFrame(cpu.width, cpu.height, t), pointerX: pointer[0], pointerY: pointer[1] };
-        const p = psnr(await m.readPixels(frame), cpu.pixels);
-        results.push({ id: e.id, t, pointer, psnr: Number(p.toFixed(2)), ok: p >= AGREE_MIN_PSNR });
+      try {
+        m.setParams(paramBytes(runtime, controls, texts));
+        for (const { t, url, pointer } of checks) {
+          const cpu = await decodePng(url);
+          const frame = { ...cpuFrame(cpu.width, cpu.height, t), pointerX: pointer[0], pointerY: pointer[1] };
+          const p = psnr(await m.readPixels(frame), cpu.pixels);
+          results.push({ id: e.id, t, pointer, psnr: Number(p.toFixed(2)), ok: p >= AGREE_MIN_PSNR });
+        }
+      } finally {
+        m.destroy();
       }
-      m.destroy();
     } catch (err) {
       results.push(failed(e.id, String(err)));
     }

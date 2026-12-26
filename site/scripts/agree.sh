@@ -14,24 +14,33 @@ if curl -s --max-time 2 "localhost:$port" >/dev/null; then
   echo "port $port is in use; stop the other dev server first" >&2
   exit 2
 fi
+# A leftover Chromium takes the new URL over (same profile) and still shows its old report.
+if curl -s --max-time 2 "localhost:$debug/json/version" >/dev/null; then
+  echo "port $debug is in use; close the leftover Chromium first" >&2
+  exit 2
+fi
 # Not npx: $! must be vite itself, or killing it can leave vite holding the port.
 ./node_modules/.bin/vite --port "$port" --strictPort >/dev/null 2>&1 &
 vite=$!
 chrome=
 trap 'kill $vite $chrome 2>/dev/null || true' EXIT
+# dash skips the EXIT trap on a fatal signal.
+trap 'exit 130' INT TERM HUP
 timeout 30 sh -c "until curl -sf localhost:$port/agree.html >/dev/null; do sleep 0.5; done" ||
   { echo "vite did not start (npm ci in site/?)" >&2; exit 2; }
 
 # Recent Chromium refuses the debugging port on the default profile, hence --user-data-dir.
 chromium --enable-unsafe-webgpu --enable-features=Vulkan --no-first-run --user-data-dir="$profile" \
-  --remote-debugging-port="$debug" "http://localhost:$port/agree.html?ids=$ids" >/dev/null 2>&1 &
+  --remote-debugging-port="$debug" "http://localhost:$port/agree.html?ids=$ids&run=$$" >/dev/null 2>&1 &
 chrome=$!
 
 socket=
 for _ in $(seq 600); do
   socket=$(curl -s --max-time 2 "localhost:$debug/json" |
-    jq -r '.[] | select(.type == "page" and .title == "agree:done") | .webSocketDebuggerUrl' || true)
+    jq -r --arg run "&run=$$" \
+      '.[] | select(.type == "page" and .title == "agree:done" and (.url | endswith($run))) | .webSocketDebuggerUrl' || true)
   [ -n "$socket" ] && break
+  kill -0 "$chrome" 2>/dev/null || { echo "chromium exited before agree.html reported" >&2; exit 2; }
   sleep 1
 done
 [ -n "$socket" ] || { echo "no result from agree.html within 10 min" >&2; exit 2; }
@@ -43,5 +52,5 @@ ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", pa
 ws.onmessage = (e) => { console.log(JSON.parse(e.data).result.result.value); ws.close(); };
 ws.onerror = () => process.exit(1);
 ' "$socket") || { echo "could not read the result from agree.html" >&2; exit 2; }
-printf '%s\n' "$report" | jq .
+printf '%s\n' "$report" | jq . || exit 2
 printf '%s' "$report" | jq -e '.ok' >/dev/null || exit 1
