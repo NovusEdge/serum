@@ -34,6 +34,8 @@ An earlier run, cut off after `plasma`, gave 717 ms, 22.4 s and 0.99 s, so expec
 
 Decides: the CPU preview cannot animate live, even at 320x180. It can show still frames, or play frames rendered in advance. 1920x1080 on the CPU is not usable for loops.
 
+Native preview size: 320x180. Live preview is not viable, so the app plays loop frames rendered in advance and re-renders a 320x180 still only when a slider is released, which takes about 0.9 s for `plasma` and 15 s for the slowest measured shader, `liquid_metal`.
+
 ### Loop rendering in CI
 
 One loop is 8 s at 24 fps, 192 frames. 40 loops at 320x180 are 7680 frames. The estimate uses the laptop's 8-thread throughput.
