@@ -52,26 +52,31 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     let beat = frame.time * 2.0;
     let now = level(i, f, beat);
 
-    // The cap is the highest level of the last beat and a half, each sinking under gravity.
-    // Samples sit on a fixed 1/32-beat grid so the cap does not jitter between frames.
-    var peak = now;
-    let grid = floor(beat * 32.0);
-    for (var k = 0; k < 48; k++) {
-      let at = (grid - f32(k)) / 32.0;
-      let age = beat - at;
-      peak = max(peak, level(i, f, at) - params.fall * age * age * 0.5);
-    }
-
     let half_w = 0.5 * pitch * (1.0 - params.gap);
     let x = px.x - margin - (i + 0.5) * pitch;
     let tall = max(now * span, 2.0 * half_w);
+    let cap_h = max(1.5 * frame.dpr, 0.16 * half_w);
+
+    // The cap is the highest level of the last beat and a half, each sinking under gravity.
+    // Samples sit on a fixed 1/16-beat grid so the cap does not jitter between frames.
+    // Only pixels in the strip the cap can occupy pay for the history.
+    var peak = now;
+    let cap_top = floor_y - max(span, tall) - 4.0 * cap_h - 1.0;
+    if (abs(x) < half_w + 1.0 && px.y < floor_y - tall && px.y > cap_top) {
+      let grid = floor(beat * 16.0);
+      for (var k = 0; k < 24; k++) {
+        let at = (grid - f32(k)) / 16.0;
+        let age = beat - at;
+        peak = max(peak, level(i, f, at) - params.fall * age * age * 0.5);
+      }
+    }
+
     let d = sd_round_box(vec2f(x, px.y - (floor_y - 0.5 * tall)), vec2f(half_w, 0.5 * tall), half_w);
     let rise = clamp((floor_y - px.y) / span, 0.0, 1.0);
     let fill = mix_oklab(params.low, params.high, rise);
     c += params.low * 0.18 * exp(-max(d, 0.0) / (0.5 * pitch)) * now;
     c = mix(c, fill, 1.0 - smoothstep(-0.7, 0.7, d));
 
-    let cap_h = max(1.5 * frame.dpr, 0.16 * half_w);
     let cap_y = floor_y - max(peak * span, tall) - 3.0 * cap_h;
     let dc = sd_round_box(vec2f(x, px.y - cap_y), vec2f(half_w, cap_h), cap_h);
     c = mix(c, params.cap, (1.0 - smoothstep(-0.7, 0.7, dc)) * 0.85);
