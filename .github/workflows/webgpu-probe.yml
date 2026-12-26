@@ -1,0 +1,25 @@
+name: webgpu-probe
+on:
+  workflow_dispatch:
+  # workflow_dispatch only works once the file is on the default branch.
+  push:
+    paths:
+      - .github/workflows/webgpu-probe.yml
+      - spikes/webgpu-probe/**
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flags:
+          - "--enable-unsafe-webgpu --enable-features=Vulkan"
+          - "--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: browser-actions/setup-chrome@v2
+        id: chrome
+      - run: |
+          "${{ steps.chrome.outputs.chrome-path }}" --version
+          "${{ steps.chrome.outputs.chrome-path }}" --headless=new --no-sandbox ${{ matrix.flags }} \
+            --virtual-time-budget=5000 --dump-dom "file://$PWD/spikes/webgpu-probe/probe.html" | grep -o '<title>.*</title>'
