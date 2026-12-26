@@ -28,8 +28,20 @@ priv fn has_sin_hash(src: str) -> bool {
             if src.byte(j) == ')' { depth -= 1 }
             j += 1
         }
-        if src[start..j].contains("sin(") { return true }
+        if calls_sin(src, start, j) { return true }
         at = start
+    }
+    false
+}
+
+/// Whether `sin(` is called in `src[from..to]`; `asin(` and other longer names do not count.
+priv fn calls_sin(src: str, from: u64, to: u64) -> bool {
+    let at = from
+    while (try src[at..to].find("sin(")) is .Ok(i) {
+        let before = src.byte(at + i - 1)
+        let in_name = (before >= 'a' && before <= 'z') || (before >= 'A' && before <= 'Z') || (before >= '0' && before <= '9') || before == '_'
+        if !in_name { return true }
+        at += i + 4
     }
     false
 }
@@ -40,20 +52,40 @@ priv fn render(sh: shader.Shader, vals: Vec<shader.V>, w: u64, h: u64, t: f32) -
     .Ok(out)
 }
 
-/// Renders at the defaults, then with each param at its min and at its max.
+/// Renders at the defaults. A shader not tagged `animated` gets no seam check or loop render,
+/// so its output must not depend on `frame.time`.
+priv fn check_defaults(sh: shader.Shader, defaults: Vec<shader.V>, mut errors: Vec<str>) {
+    match render(sh, defaults, 64, 36, 1.0) {
+        .Err(m) => errors.push("render at defaults: $m"),
+        .Ok(at_one) => {
+            if sh.schema().animated() { return }
+            match render(sh, defaults, 64, 36, 0.0) {
+                .Err(m) => errors.push("render at defaults, t = 0: $m"),
+                .Ok(at_zero) => {
+                    if rgba_hash(at_zero) != rgba_hash(at_one) { errors.push("output changes with time; tag it animated and give `@serum period(..)`") }
+                }
+            }
+        }
+    }
+}
+
+/// Renders with each param at its min and at its max.
 priv fn sweep(sh: shader.Shader, defaults: Vec<shader.V>, mut errors: Vec<str>) {
-    if render(sh, defaults, 64, 36, 1.0) is .Err(m) { errors.push("render at defaults: $m") }
     let params = sh.schema().params()
     for i in 0..params.len() {
         let p = params[i]
+        // value_of takes no number for a colour, which has no range to sweep anyway.
+        if p.control == .Color { continue }
         // An enum's range is not its option list: its extremes are the first and last option.
         let is_choice = p.control == .Choice
         let low = if is_choice { 0.0 } else { p.min }
         let high = if is_choice { (p.options.len() - 1).to_f64() } else { p.max }
         for (label, v) in [("min", low), ("max", high)] {
             let vals = defaults.clone()
-            // value_of refuses a number for a colour, so colours keep their default.
-            vals[i] = shader.value_of(p, "$v") ?? vals[i]
+            vals[i] = try { shader.value_of(p, "$v")? } catch { e => {
+                errors.push("cannot set ${p.name} to its $label: ${e.msg}")
+                continue
+            } }
             if render(sh, vals, 64, 36, 1.0) is .Err(m) { errors.push("render with ${p.name} at $label: $m") }
         }
     }
@@ -72,6 +104,7 @@ pub fn check_source(id: str, source: str) -> Report {
     if sh.runs() != .Anywhere { r.errors.push("load: shader is GPU-only"); return r }
     let schema = sh.schema()
     let defaults = shader.default_values(schema)
+    check_defaults(sh, defaults, mut r.errors)
     sweep(sh, defaults, mut r.errors)
     if has_sin_hash(source) { r.errors.push("hash with pcg3d or the prelude hashes, not fract(sin(..))") }
     try { r.header = parse_header(id, source, schema.animated())? } catch { e => r.errors.push(e.msg.clone()) }

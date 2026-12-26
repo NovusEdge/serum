@@ -25,7 +25,7 @@ priv fn item_arg(line: str, name: str) -> Option<str> {
 pub fn parse_header(id: str, source: str, animated: bool) -> Header fails { BuildError } {
     for raw in source.split("\n") {
         let line = raw.trim()
-        if !line.starts_with("//") || !line.contains("@serum") { continue }
+        if !line.starts_with("// @serum") { continue }
         let tier: Tier = match item_arg(line, "tier") {
             .Some("useful") => .Useful,
             .Some("showpiece") => .Showpiece,

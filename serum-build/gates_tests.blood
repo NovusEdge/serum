@@ -33,7 +33,27 @@ test "fract(sin(..)) hashing is refused" {
 
 test "a shader outside the subset is refused at load" {
     let src = OK_STATIC.replace("let g = fract(uv * params.cells);", "let m = mat2x2f(1.0, 0.0, 0.0, 1.0); let g = uv;")
-    assert check_source("matrix", src).errors.len() == 1
+    let r = check_source("matrix", src)
+    assert r.errors.len() == 1 && r.errors[0].starts_with("load:")
+}
+
+test "asin inside fract is not a sin hash" {
+    let src = OK_STATIC.replace("let g = fract(uv * params.cells);", "let g = vec2f(fract(asin(uv.x) * params.cells));")
+    assert check_source("asin", src).errors.len() == 0
+}
+
+test "a shader that moves with time but is not tagged animated is refused" {
+    let src = OK_STATIC.replace("let g = fract(uv * params.cells);", "let g = fract(uv * params.cells + frame.time * 0.3);")
+    let r = check_source("untagged", src)
+    assert r.errors.len() == 1
+    assert r.errors[0].contains("tag it animated")
+}
+
+test "a slider extreme the param cannot hold is refused" {
+    let src = OK_STATIC.replace("  // @range(0, 1) default(0.5)\n  softness: f32,\n", "  // @range(0.5, 4) default(2)\n  softness: u32,\n").replace("params.softness", "f32(params.softness)")
+    let r = check_source("halfstep", src)
+    assert r.errors.len() == 1
+    assert r.errors[0].contains("softness") && r.errors[0].contains("min")
 }
 
 test "an unannotated param is refused" {
@@ -64,6 +84,6 @@ test "an animated shader records its seam psnr" {
     assert p > 30.0
 }
 
-test "bad ids and colliding ids are refused" {
+test "ids outside [a-z][a-z0-9_]* are invalid" {
     assert !id_ok("Soft-Bands") && !id_ok("2d") && id_ok("soft_bands")
 }

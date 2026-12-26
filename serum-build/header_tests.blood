@@ -8,6 +8,12 @@ test "a complete header parses" {
     assert h.period == .Some(8.0)
 }
 
+test "a prose comment mentioning @serum is not the header" {
+    let src = "// Tiling notes for the @serum gallery.\n// @serum tier(useful) category(ui)\n"
+    let h = parse_header("p", src, false)?
+    assert h.category == "ui"
+}
+
 test "a static shader needs no period" {
     let h = parse_header("b", "// @serum tier(showpiece) category(showpiece)\n", false)?
     assert h.tier == .Showpiece && h.period.is_none()
