@@ -12,11 +12,11 @@ struct Params {
   yellow: vec3f,
   // @range(5, 20) default(8) unit("px") label("Dot pitch")
   pitch: f32,
-  // @range(0.2, 1) default(0.72) label("Ink coverage")
+  // @range(0.2, 1) default(0.66) label("Ink coverage")
   coverage: f32,
-  // @range(1, 8) default(3.5) label("Wave scale")
+  // @range(1, 8) default(2.6) label("Wave scale")
   scale: f32,
-  // @range(0, 1) default(0.35) label("Key black")
+  // @range(0, 1) default(0.18) label("Key black")
   black: f32,
   // Whole cycles per 8 s period, so every value loops without a seam.
   // @range(1, 3) default(1) label("Speed")
