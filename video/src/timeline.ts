@@ -137,11 +137,14 @@ export const END_CLIP_FRAMES = 150;
 
 export const CLIPS: Clip[] = [
   ...REEL.map((shader) => ({ name: `reel-${shader}`, shader, frames: 30, start: 1 })),
-  ...POINTERS.map((shader) => ({
+  ...POINTERS.map((shader, i) => ({
     name: `pointer-${shader}`,
     shader,
     frames: POINTER_LAP,
-    start: 0,
+    // The grid zooms into the first pointer shader's cell and cuts to this capture. The cell's loop
+    // has then played since the count began, so the capture starts at that shader time and the cut
+    // matches frame for frame (both have the pointer at the centre).
+    start: i === 0 ? (beat(B.lens) - beat(B.count)) / FPS : 0,
     pointer: (f: number) => cursorAt(shader, f),
   })),
   { name: `code-${CODE_SHADER}`, shader: CODE_SHADER, frames: 210, start: 2 },

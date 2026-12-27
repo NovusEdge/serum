@@ -348,10 +348,8 @@ function Pointers() {
     <AbsoluteFill>
       <Sequence durationInFrames={swap + MOVE}>
         <Slide leaveAt={swap}>
-          {/* The cursor rides inside the punch so it stays on the spot the shader was captured with. */}
-          <Punch>
-            <PointerFootage id={POINTERS[0]} />
-          </Punch>
+          {/* No punch: the zoom into this shader's grid cell is the move, and the cut should match it at 100%. */}
+          <PointerFootage id={POINTERS[0]} />
         </Slide>
       </Sequence>
       <Sequence from={swap}>
@@ -472,7 +470,19 @@ function DropMark({ f }: { f: number }) {
   const height = CAP * BLOOD_SIZE;
   return (
     <div style={{ position: "relative", height, marginBottom: (0.8 - BASELINE) * BLOOD_SIZE, marginRight: 0.1 * BLOOD_SIZE, visibility: f < -MOVE ? "hidden" : "visible" }}>
-      <Img src={staticFile("blood-drop.svg")} style={{ height, display: "block", transformOrigin: "50% 100%", transform: `translateY(${fall}px) scale(${1 / Math.sqrt(squash)}, ${squash})` }} />
+      <div style={{ position: "relative", transformOrigin: "50% 100%", transform: `translateY(${fall}px) scale(${1 / Math.sqrt(squash)}, ${squash})` }}>
+        <Img src={staticFile("blood-drop.svg")} style={{ height, display: "block" }} />
+        {/* A wet highlight laid over the mark and masked to its shape; the mark underneath is the published file. */}
+        <div
+          style={{
+            position: "absolute",
+            inset: 0,
+            maskImage: `url(${staticFile("blood-drop.svg")})`,
+            maskSize: "100% 100%",
+            background: "radial-gradient(ellipse 13% 22% at 33% 60%, rgba(255,255,255,0.55), rgba(255,255,255,0) 100%), linear-gradient(176deg, rgba(255,255,255,0.1) 20%, rgba(0,0,0,0) 50%, rgba(60,0,10,0.3) 95%)",
+          }}
+        />
+      </div>
       {f >= 0 &&
         Array.from({ length: 9 }, (_, i) => {
           const angle = Math.PI * (1.12 + 0.76 * random(`splash-angle-${i}`));
