@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://blshaders.khimani.dev"><b>Try all 70 live in the browser →</b></a>
+  <a href="https://blshaders.khimani.dev"><b>Try all 83 live in the browser →</b></a>
   &nbsp;·&nbsp;
   <a href="CONTRIBUTING.md"><b>Add your own →</b></a>
 </p>
@@ -30,17 +30,17 @@
   </tr>
   <tr>
     <td align="center"><img src="docs/readme/gravity_lens.webp" width="280"><br><sub><b>Gravity Lens</b> · interactive</sub></td>
-    <td align="center"><img src="docs/readme/julia_morph.webp" width="280"><br><sub><b>Julia Morph</b> · showpiece</sub></td>
+    <td align="center"><img src="docs/readme/liquid_chrome.webp" width="280"><br><sub><b>Liquid Chrome</b> · interactive</sub></td>
     <td align="center"><img src="docs/readme/ink_bloom.webp" width="280"><br><sub><b>Ink Bloom</b> · showpiece</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/readme/aurora_veil.webp" width="280"><br><sub><b>Aurora Veil</b> · background</sub></td>
+    <td align="center"><img src="docs/readme/mesh_gradient.webp" width="280"><br><sub><b>Mesh Drift</b> · background</sub></td>
     <td align="center"><img src="docs/readme/jellyfish_drift.webp" width="280"><br><sub><b>Jellyfish Drift</b> · showpiece</sub></td>
-    <td align="center"><img src="docs/readme/desert_dunes.webp" width="280"><br><sub><b>Desert Dunes</b> · showpiece</sub></td>
+    <td align="center"><img src="docs/readme/dither_landscape.webp" width="280"><br><sub><b>Pixel Journey</b> · showpiece</sub></td>
   </tr>
 </table>
 
-<p align="center"><sub>Interactive shaders follow the pointer in the <a href="https://blshaders.khimani.dev">live gallery</a>; these loops show their resting state. 61 more there, from backgrounds and textures to UI effects.</sub></p>
+<p align="center"><sub>Interactive shaders follow the pointer in the <a href="https://blshaders.khimani.dev">live gallery</a>; these loops show their resting state. 74 more there, from backgrounds and dither to UI effects.</sub></p>
 <!-- shader-grid:end -->
 
 ## Install
@@ -54,7 +54,7 @@ Dep { name: "shader", source: .Blood }
 then add serum:
 
 ```sh
-blood pkg add https://github.com/NovusEdge/serum --path=serum
+blood pkg add https://github.com/NovusEdge/serum --path=serum --tag=v0.2.0
 ```
 
 ## Use
