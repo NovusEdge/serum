@@ -72,11 +72,12 @@ for b in range(int(np.ceil(n / (bar * SR)))):
 pad = lowpass(pad, 900, 4)
 pad += 0.5 * lowpass(np.sin(2 * np.pi * hz(33) * t), 200)
 
-# Bed level follows the picture: quiet open, full under the reel and wall, thin under the code, resolve at the end.
+first, last = cues["pulse"]
+# Bed level follows the picture: building under the title, full under the pulse, thin under the code, resolve at the end.
 level = np.interp(
     t * fps,
-    [0, cues["reel"][0], cues["reel"][1], cues["code"], cues["code"] + 15, cues["end"], frames - 90, frames],
-    [0.35, 0.8, 0.8, 0.8, 0.5, 0.75, 0.75, 0.0],
+    [0, first, last, last + 10, cues["end"], frames - 30, frames],
+    [0.45, 0.8, 0.8, 0.5, 0.8, 0.8, 0.0],
 )
 bed = pad * level
 
@@ -84,11 +85,29 @@ pulse = np.zeros(n)
 kick_len = int(0.25 * SR)
 kt = np.arange(kick_len) / SR
 kick = np.sin(2 * np.pi * (45 * kt + 60 * 0.03 * (1 - np.exp(-kt / 0.03)))) * envelope(kick_len, 0.002, 0.08)
-first, last = cues["reel"]
-for f in np.arange(first, last, fps * beat):
+hat_len = int(0.06 * SR)
+hat = highpass(rng.standard_normal(hat_len), 7000, 4) * envelope(hat_len, 0.0005, 0.012)
+duck = np.ones(n)
+duck_len = int(beat * 0.9 * SR)
+# The bed dips 60% on each kick and recovers within the beat: the pump that makes the grid feel driven.
+duck_shape = 1 - 0.6 * np.exp(-np.arange(duck_len) / (0.09 * SR))
+pulse_beats = [f for f in cues["beats"] if first <= f < last]
+for f in pulse_beats:
     place(pulse, kick * 0.9, at(f) - int(0.001 * SR))
+    place(pulse, hat * 0.25, at(f + fps * beat / 2))
+    s = at(f)
+    e = min(n, s + duck_len)
+    duck[s:e] = np.minimum(duck[s:e], duck_shape[: e - s])
+bed *= duck
 
 hits = np.zeros(n)
+word_len = int(0.35 * SR)
+wt = np.arange(word_len) / SR
+for f in cues["words"]:
+    # A word landing: a short band of noise over a falling tom, heavier than a cut tick.
+    burst = lowpass(highpass(rng.standard_normal(word_len), 300), 3500) * envelope(word_len, 0.001, 0.05)
+    tom = np.sin(2 * np.pi * np.cumsum(70 + 90 * np.exp(-wt / 0.04)) / SR) * envelope(word_len, 0.002, 0.12)
+    place(hits, 0.55 * burst + 0.9 * tom, at(f))
 tick_len = int(0.12 * SR)
 for i, f in enumerate(cues["cuts"]):
     noise = highpass(rng.standard_normal(tick_len), 2500) * envelope(tick_len, 0.001, 0.018)
@@ -117,4 +136,4 @@ right = dry + 0.35 * np.concatenate([np.zeros(d), wet[:-d]])
 stereo = np.stack([left, right], axis=1)
 stereo /= np.max(np.abs(stereo)) * 1.12
 sf.write(sys.argv[1], stereo.astype(np.float32), SR, subtype="FLOAT")
-print(f"{sys.argv[1]}: {n / SR:.2f} s, {len(cues['cuts'])} cuts, {len(cues['thumps'])} thumps")
+print(f"{sys.argv[1]}: {n / SR:.2f} s, {len(pulse_beats)} kicks, {len(cues['cuts'])} cuts, {len(cues['words'])} words, {len(cues['thumps'])} thumps")

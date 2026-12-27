@@ -1,11 +1,13 @@
-// Shared by the Remotion composition and the GPU capture page, so a clip's length, start time and
-// cursor path cannot drift between what is captured and what is cut.
+// Shared by the Remotion composition, the GPU capture page and the score, so a clip's length,
+// start time, cursor path and every cut stay on one beat grid.
 
 export const FPS = 30;
 export const WIDTH = 1920;
 export const HEIGHT = 1080;
-export const DURATION = 1260;
-export const BEAT = 15;
+export const BPM = 128;
+
+/** Frame of beat n. Rounded per beat: adding a rounded 14 per beat drifts 2 frames by beat 32. */
+export const beat = (n: number) => Math.round((n * FPS * 60) / BPM);
 
 export type Pointer = readonly [x: number, y: number];
 
@@ -22,29 +24,29 @@ export interface Clip {
 
 export const REEL = [
   "caustic_pool",
-  "desert_dunes",
   "neon_tubes",
+  "desert_dunes",
   "jellyfish_drift",
   "bauhaus_grid",
   "ringed_planet",
   "curl_streams",
+  "ink_bloom",
   "low_poly_sea",
   "julia_morph",
+  "grass_ball",
   "paper_cutout",
+  "stained_glass",
   "column_hall",
+  "lightning_arc",
   "vhs_tape",
 ] as const;
-export const REEL_CUT = 2 * BEAT;
-export const WALL_FRAMES = 210;
-// The wall opens on the last reel shader at full frame and pulls back, so that clip runs on at
-// 1080p through the whole wall shot instead of cutting to its 320x180 CI loop.
-export const WALL_FOCUS = REEL[REEL.length - 1];
 
-// Closed Catmull-Rom through these points; one lap per clip.
+// Closed Catmull-Rom through these points; one lap per POINTER_LAP frames.
 const CURSOR_PATHS: Record<string, Pointer[]> = {
   gravity_lens: [[0.5, 0.5], [0.72, 0.38], [0.66, 0.66], [0.3, 0.6], [0.34, 0.36]],
   prism_beam: [[0.45, 0.5], [0.62, 0.32], [0.7, 0.62], [0.4, 0.7], [0.3, 0.42]],
 };
+const POINTER_LAP = 105;
 
 function catmullRom(points: Pointer[], u: number): Pointer {
   const n = points.length;
@@ -57,38 +59,46 @@ function catmullRom(points: Pointer[], u: number): Pointer {
   return [axis(0), axis(1)];
 }
 
-export function cursorAt(shader: string, frame: number, frames: number): Pointer {
-  return catmullRom(CURSOR_PATHS[shader], frame / frames);
+export function cursorAt(shader: string, frame: number): Pointer {
+  return catmullRom(CURSOR_PATHS[shader], frame / POINTER_LAP);
 }
 
-export const POINTER_CLIP_FRAMES = 105;
-export const CODE_CLIP_FRAMES = 210;
+/** Section starts, in beats. */
+export const B = {
+  title: 0, // SHADERS / FOR / BLOOD
+  reel: 6, // one shader per beat
+  count: 22, // 0 -> 70 over the grid
+  countLands: 26,
+  live: 30, // LIVE
+  lens: 31,
+  cursorWords: 35, // FOLLOWS / YOUR CURSOR
+  prism: 37,
+  code: 41,
+  twoLines: 46,
+  end: 50,
+  out: 56,
+} as const;
 
-export const OPEN = 90;
-export const REEL_AT = OPEN;
-export const WALL_AT = REEL_AT + REEL.length * REEL_CUT;
-export const WALL_LANDS = WALL_AT + 60;
-export const POINTER_AT = WALL_AT + WALL_FRAMES;
-export const CODE_AT = POINTER_AT + 2 * POINTER_CLIP_FRAMES;
-export const END_AT = CODE_AT + CODE_CLIP_FRAMES;
+export const DURATION = beat(B.out);
 
 /** Picture events the score hits, by frame. */
 export const CUES = {
-  cuts: [...REEL.map((_, i) => REEL_AT + i * REEL_CUT), WALL_AT, POINTER_AT, POINTER_AT + POINTER_CLIP_FRAMES, CODE_AT],
-  thumps: [WALL_LANDS, END_AT],
-  reel: [REEL_AT, WALL_AT],
-  end: END_AT,
+  beats: Array.from({ length: B.out }, (_, n) => beat(n)),
+  cuts: [...REEL.map((_, i) => beat(B.reel + i)), beat(B.count), beat(B.live), beat(B.lens), beat(B.cursorWords), beat(B.prism), beat(B.code), beat(B.twoLines)],
+  words: [beat(1), beat(2), beat(3), beat(B.live), beat(B.cursorWords), beat(B.cursorWords + 1), beat(B.twoLines), beat(B.twoLines + 1)],
+  thumps: [beat(B.countLands), beat(B.end)],
+  pulse: [beat(B.reel), beat(B.code)],
+  end: beat(B.end),
 };
 
 export const CLIPS: Clip[] = [
-  { name: "open-ink_bloom", shader: "ink_bloom", frames: 90, start: 0 },
-  ...REEL.map((shader) => ({ name: `reel-${shader}`, shader, frames: shader === WALL_FOCUS ? REEL_CUT + WALL_FRAMES : REEL_CUT, start: 1 })),
+  ...REEL.map((shader) => ({ name: `reel-${shader}`, shader, frames: 30, start: 1 })),
   ...(["gravity_lens", "prism_beam"] as const).map((shader) => ({
     name: `pointer-${shader}`,
     shader,
-    frames: POINTER_CLIP_FRAMES,
+    frames: POINTER_LAP,
     start: 0,
-    pointer: (f: number) => cursorAt(shader, f, POINTER_CLIP_FRAMES),
+    pointer: (f: number) => cursorAt(shader, f),
   })),
-  { name: "code-caustic_pool", shader: "caustic_pool", frames: CODE_CLIP_FRAMES, start: 2 },
+  { name: "code-caustic_pool", shader: "caustic_pool", frames: 210, start: 2 },
 ];
