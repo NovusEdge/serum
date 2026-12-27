@@ -1,13 +1,17 @@
-# serum v0.1.0 release video
+# serum v0.2.0 release video
 
 GOAL:    in under 30 s a viewer sees that serum is 70 WGSL shaders for Blood, that 12 follow the pointer, that one
          loads in two lines, and goes to blshaders.khimani.dev.
 
-OUTPUT:  Remotion 4.0.551, 1920x1080, H.264 yuv420p + AAC 320k, `out/serum-v0.1.0.mp4`.
+OUTPUT:  Remotion 4.0.551, 1920x1080, H.264 yuv420p + AAC 320k, `out/serum-v0.2.0.mp4`.
 
-TIME:    48 beats. Every frame number comes from `BPM` and `beat(n)` in `src/timeline.ts`; at 130 BPM that is
-         665 frames (22.2 s). It stays under 30 s down to 96 BPM. Clip lengths set the floor: 120 BPM (the
-         stained_glass reel clip runs two beats).
+TIME:    54 beats. Every frame number comes from `BPM` and `beat(n)` in `src/timeline.ts`; at 130 BPM that is
+         748 frames (24.9 s). Clip lengths set the tempo floor: 120 BPM (the stained_glass reel clip runs two
+         beats), where it is 27 s.
+
+CAST:    which shader plays where is a set of plain lists in `src/timeline.ts` (REEL, OPEN, POINTERS, CODE_SHADER,
+         END_SHADER, plus the version string). Swapping one changes the picture and the capture list, not the
+         layout. Each list says what its slot asks of a shader.
 
 IDEA:    the shaders are the ink. Display type is never coloured: each display word is a window cut out of the
          ground, and shader footage plays inside the letters. Everything else on screen is the gallery's own
@@ -16,10 +20,13 @@ IDEA:    the shaders are the ink. Display type is never coloured: each display w
 TYPE:    two roles, no others.
   window   Open Mono Condensed Bold, tracking -0.02em, 440-860 px, centred. SHADERS, the count, and the `serum.`
            wordmark (lowercase with its red full stop, as on the site). Filled with footage, never with a colour.
-  text     Open Mono Medium (Regular for code), sentence case or code as written, 30-72 px. Ink #f2f2f2 on the
+  text     Open Mono Medium (Regular for code), sentence case or code as written, 30-128 px. Ink #f2f2f2 on the
            ground #0a0a0a. Over footage it sits on a plain ground-coloured panel, no border.
   red      #dc1f3a only as a stamp background under white text, line numbers and the caret.
-  No glow, no blur, no uppercase outside the window words, no red type.
+  No glow, no blur, no uppercase outside the window words, no red type, with one exception:
+  Blood    on the question card the word "Blood" is set in Open Mono Condensed Bold and filled red, and it runs.
+           Beside it stands Blood's drop mark, as published (`public/blood-drop.svg`): not redrawn, not
+           recoloured, shown on this card only, to say "for Blood". serum's own wordmark never carries it.
 
 MOTION:  windows land from 105% over 5 f (ease-out-expo). Captions and stamps print left to right over 4 f. Code
          types. Footage settles from 106% over its first beat. Nothing fades.
@@ -34,7 +41,7 @@ MOVES:   every section boundary is one of four 5-frame moves, each finishing on 
 
 SHOTS:   (beats)
   0-4    SHADERS as a window; the shader inside changes every beat (caustic_pool, desert_dunes, curl_streams,
-         stained_glass). Beat 2 "for Blood" prints under it; beat 3 the `serum v0.1.0` stamp.
+         stained_glass). Beat 2 "for Blood" prints under it; beat 3 the `serum v0.2.0` stamp.
   4      SWELL: the word opens onto stained_glass, which plays on as the first reel shot.
   4-16   reel: 12 shaders full frame, one per beat. One panel stays bottom-left and shows the call that loads the
          shader on screen, `serum.load("neon_tubes")`; only the id changes on the cut.
@@ -53,15 +60,21 @@ SHOTS:   (beats)
          `1  let sh = ` opens in front of the call and `?` closes it (beat 33), line 2 types (beat 33.5-35.5).
   36     the shader the two lines load spreads out from behind the panel to fill the frame.
   36-40  caustic_pool behind the panel. Beat 37: the stamp "two lines of Blood".
-  40     PINCH: caustic_pool closes down into the `serum.` wordmark; on the beat the fill becomes ink_bloom.
-  40-48  `serum.` as a window onto ink_bloom. Beat 42 the URL types; beat 44 `v0.1.0` and "WGSL shaders for Blood".
+  40     PUSH: the code shot out left onto empty ground.
+  40-42  "Want some shaders in" prints, with the line below it left empty.
+  42     the drop mark falls in and lands on the beat with a small squash and a splash; "Blood" fills from the
+         baseline up over 6 f, followed by an ink "?".
+  42-46  drips run from the stems and bowls of the word, each at its own pace, slowing as they lengthen; all
+         have settled a beat before the card leaves.
+  46     the card drains out the bottom over the 5 f before the beat; `serum.` lands on the beat.
+  46-54  `serum.` as a window onto ink_bloom. Beat 48 the URL types; beat 50 `v0.2.0` and "WGSL shaders for Blood".
 
 SOUND:   the score plays one frame late, so a hit lands on its picture event in the decoded file.
 
 FACTS:   70 and 12 are counted from `public/loops/index.json` at render time, not typed in.
 
-BANNED:  Blood's logo, mascot and serif face; glow; tinting shader footage; a full-screen word with no shader in
-         it; loose text over footage without a panel; crossfades; cuts faster than one per beat (WCAG 2.3.1 allows
+BANNED:  Blood's mascot and serif face, and its drop mark anywhere but the question card; glow; tinting shader
+         footage; a full-screen word with no shader in it (the question card excepted); loose text over footage without a panel; crossfades; cuts faster than one per beat (WCAG 2.3.1 allows
          at most 3 flashes per second); the word "original".
 
 QA:      stills on each section's landing beat and on each swell; hits within one frame on the decoded MP4.

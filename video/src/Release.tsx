@@ -2,7 +2,7 @@ import { Audio, Video } from "@remotion/media";
 import type { CSSProperties, ReactNode } from "react";
 import { AbsoluteFill, Easing, Img, Sequence, interpolate, random, staticFile, useCurrentFrame } from "remotion";
 import index from "../public/loops/index.json";
-import { B, END_CLIP_FRAMES, OPEN, REEL_SHOTS, beat, cursorAt } from "./timeline";
+import { B, CODE_SHADER, END_SHADER, OPEN, POINTERS, REEL_SHOTS, VERSION, beat, cursorAt } from "./timeline";
 
 const GROUND = "#0a0a0a";
 const INK = "#f2f2f2";
@@ -157,7 +157,7 @@ function EndCaptions() {
       <div style={{ ...text, fontSize: 64, color: INK, height: 84 }}>{url.slice(0, Math.max(0, (f - into(B.end, 2)) * 2))}</div>
       <div style={{ display: "flex", gap: 24, alignItems: "center", marginTop: 28, ...text, fontSize: 36, color: INK_2 }}>
         <Wipe at={into(B.end, 4)} style={stamp}>
-          v0.1.0
+          {VERSION}
         </Wipe>
         <Wipe at={into(B.end, 4) + 3}>WGSL shaders for Blood</Wipe>
       </div>
@@ -193,12 +193,12 @@ function Open() {
         </Sequence>
       ))}
       below={
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 36, opacity: swell > 0 ? 0 : 1 }}>
-          <Wipe at={beat(B.forBlood)} style={{ ...text, fontSize: 72, color: INK }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 24, opacity: swell > 0 ? 0 : 1 }}>
+          <Wipe at={beat(B.forBlood)} style={{ ...text, fontSize: 128, lineHeight: 1.1, color: INK }}>
             for Blood
           </Wipe>
           <Wipe at={beat(B.forBlood + 1)} style={{ ...stamp, fontSize: 48 }}>
-            serum v0.1.0
+            serum {VERSION}
           </Wipe>
         </div>
       }
@@ -247,7 +247,7 @@ const ROWS = Math.ceil(index.shaders.length / COLS);
 const GRID_TOP = (1080 - ROWS * CELL_H) / 2;
 const cellAt = (i: number) => ({ left: (i % COLS) * CELL_W, top: GRID_TOP + Math.floor(i / COLS) * CELL_H });
 
-const LENS_CELL = cellAt(index.shaders.findIndex((s) => s.id === "gravity_lens"));
+const LENS_CELL = cellAt(index.shaders.findIndex((s) => s.id === POINTERS[0]));
 const CELL_FILLS_FRAME = 1920 / CELL_W;
 // The point that stays put while the grid scales until that cell covers the frame.
 const LENS_ORIGIN = `${LENS_CELL.left / (1 - 1 / CELL_FILLS_FRAME)}px ${LENS_CELL.top / (1 - 1 / CELL_FILLS_FRAME)}px`;
@@ -350,32 +350,32 @@ function Pointers() {
         <Slide leaveAt={swap}>
           {/* The cursor rides inside the punch so it stays on the spot the shader was captured with. */}
           <Punch>
-            <PointerFootage id="gravity_lens" />
+            <PointerFootage id={POINTERS[0]} />
           </Punch>
         </Slide>
       </Sequence>
       <Sequence from={swap}>
         <Slide enter>
-          <PointerFootage id="prism_beam" />
+          <PointerFootage id={POINTERS[1]} />
         </Slide>
       </Sequence>
       <div style={corner}>
-        <CodePanel id={f < swap ? "gravity_lens" : "prism_beam"} />
+        <CodePanel id={POINTERS[f < swap ? 0 : 1]} />
       </div>
     </AbsoluteFill>
   );
 }
 
-const SWAP_FROM = "prism_beam";
-const SWAP_TO = "caustic_pool";
+const SWAP_FROM: string = POINTERS[1];
+const SWAP_TO: string = CODE_SHADER;
 // Where the two-line panel sits, as clip-path insets: the loaded shader spreads out from behind it.
 const PANEL_INSET = [1080 - EDGE - 160, 1920 - EDGE - 1360, EDGE, EDGE];
 
+/** Runs MOVE frames past its section, pushed out left over the question card underneath. */
 function Code() {
   const f = useCurrentFrame();
-  const total = len(B.code, B.end);
+  const total = len(B.code, B.ask);
   const runs = len(B.code, B.codeRuns);
-  const closing = f >= total - MOVE;
 
   // The caption left by the last shot is edited in place: its id is deleted and retyped within the
   // first beat, the rest of line 1 opens around it on beat 1, and line 2 types from beat 1.5 to 3.5.
@@ -390,39 +390,149 @@ function Code() {
 
   const spread = interpolate(f, [runs, runs + MOVE + 1], [1, 0], { ...clamp, easing: expoOut });
   return (
-    <Window
-      size={MARK_SIZE}
-      open={!closing}
-      swell={usePinch(total, 1300)}
-      word={wordmark}
-      below={unseen(<EndCaptions />)}
-      footage={
+    <Slide leaveAt={total}>
+      <AbsoluteFill style={{ background: GROUND }}>
         <Sequence from={runs}>
           <AbsoluteFill style={{ clipPath: `inset(${PANEL_INSET.map((px) => `${px * spread}px`).join(" ")})` }}>
-            <Clip name="code-caustic_pool" />
+            <Clip name={`code-${CODE_SHADER}`} />
           </AbsoluteFill>
         </Sequence>
-      }
-    >
-      <Sequence durationInFrames={MOVE}>
-        <Slide leaveAt={0}>
-          <PointerFootage id={SWAP_FROM} from={len(B.prism, B.code)} />
-        </Slide>
-      </Sequence>
-      {!closing && (
+        <Sequence durationInFrames={MOVE}>
+          <Slide leaveAt={0}>
+            <PointerFootage id={SWAP_FROM} from={len(B.prism, B.code)} />
+          </Slide>
+        </Sequence>
         <div style={{ ...corner, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 20 }}>
           <Wipe at={t(5)} style={{ ...stamp, fontSize: 44 }}>
             two lines of Blood
           </Wipe>
           <CodePanel id={id} asCode={asCode} line2={line2} editing={editing} />
         </div>
-      )}
-    </Window>
+      </AbsoluteFill>
+    </Slide>
+  );
+}
+
+const BLOOD_SIZE = 380;
+// Open Mono Condensed Bold sits its baseline 0.06em above the bottom of a 0.8em line box and has a
+// 0.69em cap height; the drop mark stands on that baseline at cap height.
+const BASELINE = 0.74;
+const CAP = 0.69;
+const BLOOD_DARK = "#a3122a";
+
+// One per stem or bowl of "Blood": x and width in em from the word's left edge, final length in em,
+// and how many frames after the word has filled it starts to run.
+const DRIPS = [
+  { x: 0.075, w: 0.05, length: 0.5, delay: 4 },
+  { x: 0.33, w: 0.036, length: 0.2, delay: 14 },
+  { x: 0.69, w: 0.056, length: 0.72, delay: 0 },
+  { x: 1.08, w: 0.036, length: 0.26, delay: 9 },
+  { x: 1.69, w: 0.046, length: 0.42, delay: 6 },
+  { x: 2.335, w: 0.05, length: 0.64, delay: 2 },
+];
+const DRIP_RUN = 34;
+const easeOut = Easing.out(Easing.cubic);
+
+/** "Blood" filling from the baseline up, then running: the one place red is a fill. `f` counts from the beat it lands on. */
+function BloodWord({ f }: { f: number }) {
+  const rise = interpolate(f, [0, 6], [0, 1], { ...clamp, easing: easeOut });
+  return (
+    <div style={{ position: "relative", fontSize: BLOOD_SIZE, filter: "url(#wet)" }}>
+      <div
+        style={{
+          ...display,
+          fontSize: "1em",
+          backgroundImage: `linear-gradient(176deg, #e8324e 10%, ${RED} 40%, ${BLOOD_DARK} 86%)`,
+          backgroundClip: "text",
+          WebkitBackgroundClip: "text",
+          color: "transparent",
+          clipPath: `inset(${100 - 100 * rise}% 0 0 0)`,
+        }}
+      >
+        Blood
+      </div>
+      {DRIPS.map((d, i) => {
+        const run = easeOut(interpolate(f, [6 + d.delay, 6 + d.delay + DRIP_RUN], [0, 1], clamp));
+        if (run === 0) return null;
+        const bead = d.w * 1.5;
+        return (
+          <div key={i} style={{ position: "absolute", left: `${d.x}em`, top: `${BASELINE - 0.04}em`, width: `${d.w}em`, height: `${0.04 + d.length * run}em`, background: BLOOD_DARK, borderRadius: `0 0 ${d.w}em ${d.w}em` }}>
+            <div style={{ position: "absolute", left: `${(d.w - bead) / 2}em`, bottom: 0, width: `${bead}em`, height: `${bead * 1.2}em`, borderRadius: "50%", background: BLOOD_DARK }} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Blood's drop mark, used as published: it only falls in, lands with a small squash and throws a splash. */
+function DropMark({ f }: { f: number }) {
+  const fall = interpolate(f, [-MOVE, 0], [-1000, 0], { ...clamp, easing: expoIn });
+  const squash = interpolate(f, [0, 2, 7], [1, 0.86, 1], clamp);
+  const height = CAP * BLOOD_SIZE;
+  return (
+    <div style={{ position: "relative", height, marginBottom: (0.8 - BASELINE) * BLOOD_SIZE, marginRight: 0.1 * BLOOD_SIZE, visibility: f < -MOVE ? "hidden" : "visible" }}>
+      <Img src={staticFile("blood-drop.svg")} style={{ height, display: "block", transformOrigin: "50% 100%", transform: `translateY(${fall}px) scale(${1 / Math.sqrt(squash)}, ${squash})` }} />
+      {f >= 0 &&
+        Array.from({ length: 9 }, (_, i) => {
+          const angle = Math.PI * (1.12 + 0.76 * random(`splash-angle-${i}`));
+          const speed = 16 + 20 * random(`splash-speed-${i}`);
+          const size = (10 + 16 * random(`splash-size-${i}`)) * interpolate(f, [4, 16], [1, 0], clamp);
+          return (
+            <div
+              key={i}
+              style={{
+                position: "absolute",
+                left: "50%",
+                bottom: 0,
+                width: size,
+                height: size,
+                borderRadius: "50%",
+                background: RED,
+                transform: `translate(${Math.cos(angle) * speed * f - size / 2}px, ${Math.sin(angle) * speed * f + 1.6 * f * f}px)`,
+              }}
+            />
+          );
+        })}
+    </div>
+  );
+}
+
+function Ask() {
+  const f = useCurrentFrame();
+  const total = len(B.ask, B.end);
+  const sinceLanding = f - len(B.ask, B.blood);
+  // Drains out the bottom, the way the drips run, so the wordmark can land on the beat behind it.
+  const drain = interpolate(f, [total - MOVE, total], [0, 100], { ...clamp, easing: expoIn });
+  return (
+    <AbsoluteFill style={{ background: GROUND, alignItems: "center", justifyContent: "center", transform: `translateY(${drain}%)` }}>
+      <svg width={0} height={0}>
+        {/* Blur then alpha threshold: drips and letters join with a wet fillet instead of a hard corner. The region is tall because the drips run far below the word's own box. */}
+        <filter id="wet" x="-5%" y="-5%" width="110%" height="340%">
+          <feGaussianBlur in="SourceGraphic" stdDeviation={5} result="blur" />
+          <feColorMatrix in="blur" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8" result="goo" />
+          <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+        </filter>
+      </svg>
+      <div style={{ marginTop: -300 }}>
+        <Wipe at={2} style={{ ...text, fontSize: 84, color: INK, marginBottom: 44 }}>
+          Want some shaders in
+        </Wipe>
+        <div style={{ display: "flex", alignItems: "flex-end" }}>
+          <DropMark f={sinceLanding} />
+          {/* Laid out from the first frame so the line above does not shift when the word lands. */}
+          <div style={{ display: "flex", visibility: sinceLanding < 0 ? "hidden" : "visible" }}>
+            <BloodWord f={sinceLanding} />
+            <div style={{ ...display, fontSize: BLOOD_SIZE, color: INK }}>?</div>
+          </div>
+        </div>
+      </div>
+    </AbsoluteFill>
   );
 }
 
 function End() {
-  return <Window size={MARK_SIZE} footage={<Clip name="end-ink_bloom" />} word={wordmark} below={<EndCaptions />} />;
+  return <Window size={MARK_SIZE} footage={<Clip name={`end-${END_SHADER}`} />} word={wordmark} below={<EndCaptions />} />;
 }
 
 const at = (from: number, to: number, node: ReactNode) => (
@@ -442,7 +552,13 @@ export const Release = () => (
     {at(B.reel, B.count, <Reel />)}
     {at(B.count, B.lens, <Count />)}
     {at(B.lens, B.code, <Pointers />)}
-    {at(B.code, B.end, <Code />)}
     {at(B.end, B.out, <End />)}
+    {/* The code shot is pushed off the question card under it, so it overruns into that section and sits on top. */}
+    <Sequence from={beat(B.ask)} durationInFrames={len(B.ask, B.end)}>
+      <Ask />
+    </Sequence>
+    <Sequence from={beat(B.code)} durationInFrames={len(B.code, B.ask) + MOVE}>
+      <Code />
+    </Sequence>
   </AbsoluteFill>
 );

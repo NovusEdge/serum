@@ -5,6 +5,7 @@ export const FPS = 30;
 export const WIDTH = 1920;
 export const HEIGHT = 1080;
 export const BPM = 130;
+export const VERSION = "v0.2.0";
 
 /** Frame of beat n. Rounded per beat: adding a rounded 14 per beat drifts 2 frames by beat 32. */
 export const beat = (n: number) => Math.round((n * FPS * 60) / BPM);
@@ -22,6 +23,10 @@ export interface Clip {
   pointer?: (frame: number) => Pointer;
 }
 
+// The cast. Swapping a shader here changes the picture and the capture list and nothing else; the
+// layout reads only these lists. Each list notes what its slot asks of a shader.
+
+/** Captured as `reel-<id>`, 30 frames each. */
 export const REEL = [
   "caustic_pool",
   "neon_tubes",
@@ -41,11 +46,32 @@ export const REEL = [
   "vhs_tape",
 ] as const;
 
-// Closed Catmull-Rom through these points; one lap per POINTER_LAP frames.
-const CURSOR_PATHS: Record<string, Pointer[]> = {
-  gravity_lens: [[0.5, 0.5], [0.72, 0.38], [0.66, 0.66], [0.3, 0.6], [0.34, 0.36]],
-  prism_beam: [[0.45, 0.5], [0.62, 0.32], [0.7, 0.62], [0.4, 0.7], [0.3, 0.42]],
-};
+// Play inside the letters of the opening word, one per beat, so each must also be in REEL. They need
+// saturated colour edge to edge: a dark or centred subject, or black shapes, leaves the letterforms
+// unreadable. The word swells open onto the last one, which plays on as the first reel shot: that
+// clip runs two beats, and 30 frames cover two beats down to 120 BPM.
+export const OPEN = ["caustic_pool", "desert_dunes", "curl_streams", "stained_glass"] as const;
+
+/** In REEL (so still captured) but not shown: the reel has to end on a 16-beat boundary. */
+const BENCHED: readonly string[] = ["column_hall"];
+
+// The last one closes down into the count's digits, so it wants colour across the whole frame.
+export const REEL_SHOTS = [OPEN[OPEN.length - 1], ...REEL.filter((id) => !BENCHED.includes(id) && !(OPEN as readonly string[]).includes(id))];
+
+/** The two pointer shots, in order. Both must be `interactive` in index.json. Captured as `pointer-<id>`. */
+export const POINTERS = ["gravity_lens", "prism_beam"] as const;
+
+/** The shader the two-line snippet loads. Captured as `code-<id>`. */
+export const CODE_SHADER = "caustic_pool";
+
+/** Fills the wordmark on the end card. Captured as `end-<id>`. Light footage reads best in the letters. */
+export const END_SHADER = "ink_bloom";
+
+// Closed Catmull-Rom through these points, one path per pointer shot; one lap per POINTER_LAP frames.
+const CURSOR_PATHS: Pointer[][] = [
+  [[0.5, 0.5], [0.72, 0.38], [0.66, 0.66], [0.3, 0.6], [0.34, 0.36]],
+  [[0.45, 0.5], [0.62, 0.32], [0.7, 0.62], [0.4, 0.7], [0.3, 0.42]],
+];
 const POINTER_LAP = 105;
 
 function catmullRom(points: Pointer[], u: number): Pointer {
@@ -60,16 +86,8 @@ function catmullRom(points: Pointer[], u: number): Pointer {
 }
 
 export function cursorAt(shader: string, frame: number): Pointer {
-  return catmullRom(CURSOR_PATHS[shader], frame / POINTER_LAP);
+  return catmullRom(CURSOR_PATHS[(POINTERS as readonly string[]).indexOf(shader)], frame / POINTER_LAP);
 }
-
-// The shaders that play inside the letters of the opening word, one per beat. Chosen for saturated
-// colour edge to edge: a dark or centred subject, or black shapes, leaves the letterforms unreadable.
-export const OPEN = ["caustic_pool", "desert_dunes", "curl_streams", "stained_glass"] as const;
-// The opening word swells open onto its last shader, which then plays on as the first reel shot:
-// that clip runs two beats, and 30 frames cover two beats down to 120 BPM. column_hall sits out so
-// the reel still ends on a 16-beat boundary.
-export const REEL_SHOTS = [OPEN[OPEN.length - 1], ...REEL.filter((id) => id !== "column_hall" && !(OPEN as readonly string[]).includes(id))];
 
 const reel = OPEN.length;
 const count = reel + REEL_SHOTS.length;
@@ -87,8 +105,10 @@ export const B = {
   prism: count + 12,
   code: count + 16, // the two lines type
   codeRuns: count + 20, // the shader they load fills the frame
-  end: count + 24,
-  out: count + 32,
+  ask: count + 24, // "Want some shaders in"
+  blood: count + 26, // Blood's drop lands and the word fills
+  end: count + 30, // the serum. wordmark and the URL
+  out: count + 38,
 } as const;
 
 export const DURATION = beat(B.out);
@@ -104,9 +124,10 @@ export const CUES = {
     beat(B.prism),
     beat(B.code),
     beat(B.codeRuns),
+    beat(B.ask),
   ],
-  words: [beat(B.open), beat(B.forBlood), beat(B.interactive), beat(B.codeRuns + 1), beat(B.end + 2), beat(B.end + 4)],
-  thumps: [beat(B.countLands), beat(B.end)],
+  words: [beat(B.open), beat(B.forBlood), beat(B.interactive), beat(B.codeRuns + 1), beat(B.ask), beat(B.end + 2), beat(B.end + 4)],
+  thumps: [beat(B.countLands), beat(B.blood), beat(B.end)],
   pulse: [beat(B.reel), beat(B.code)],
   end: beat(B.end),
 };
@@ -116,13 +137,13 @@ export const END_CLIP_FRAMES = 150;
 
 export const CLIPS: Clip[] = [
   ...REEL.map((shader) => ({ name: `reel-${shader}`, shader, frames: 30, start: 1 })),
-  ...(["gravity_lens", "prism_beam"] as const).map((shader) => ({
+  ...POINTERS.map((shader) => ({
     name: `pointer-${shader}`,
     shader,
     frames: POINTER_LAP,
     start: 0,
     pointer: (f: number) => cursorAt(shader, f),
   })),
-  { name: "code-caustic_pool", shader: "caustic_pool", frames: 210, start: 2 },
-  { name: "end-ink_bloom", shader: "ink_bloom", frames: END_CLIP_FRAMES, start: 0 },
+  { name: `code-${CODE_SHADER}`, shader: CODE_SHADER, frames: 210, start: 2 },
+  { name: `end-${END_SHADER}`, shader: END_SHADER, frames: END_CLIP_FRAMES, start: 0 },
 ];
