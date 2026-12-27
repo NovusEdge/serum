@@ -22,7 +22,8 @@ export function track(cue) {
   const mask = (test) => perBeat(total, test, "1");
   const hitsAt = (list) => perBeat(total, (b) => list.includes(b), "x");
 
-  const groove = (b) => within(B.reel, B.count)(b) || within(B.countLands, B.end)(b);
+  // The drums drop out under the "Want some shaders in" line and come back with the drop's splash.
+  const groove = (b) => within(B.reel, B.count)(b) || within(B.countLands, B.ask)(b) || within(B.blood, B.end)(b);
   const full = (b) => groove(b) && !within(B.code, B.codeRuns)(b);
   const lift = (b) => within(B.grid, B.code)(b) || within(B.codeRuns, B.end)(b);
 
@@ -86,7 +87,7 @@ export function track(cue) {
 
   // The count builds over two beats with the drums out, then lands.
   const riser = s("white")
-    .struct(hitsAt([B.count]))
+    .struct(hitsAt([B.count, B.ask]))
     .attack(0.9)
     .release(0.05)
     .hpf(1200)
