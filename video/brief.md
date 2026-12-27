@@ -1,39 +1,48 @@
 # serum v0.1.0 release video
 
-GOAL:    in under 30 s a viewer sees that serum is 70 live WGSL shaders for Blood, each loaded in two lines, and goes to blshaders.khimani.dev.
+GOAL:    in under 30 s a viewer sees that serum is 70 WGSL shaders for Blood, that 12 follow the pointer, that one
+         loads in two lines, and goes to blshaders.khimani.dev.
 
 OUTPUT:  Remotion 4.0.551, 1920x1080, H.264 yuv420p + AAC 320k, `out/serum-v0.1.0.mp4`.
 
-TIME:    56 beats at 128 BPM, 30 fps: 788 frames (26.3 s). Frame of beat n is round(n x 14.0625).
+TIME:    48 beats. Every frame number comes from `BPM` and `beat(n)` in `src/timeline.ts`; at 128 BPM that is
+         675 frames (22.5 s). It stays under 30 s down to 96 BPM. Clip lengths set the floor: 69 BPM.
 
-LOOK:    the pacing and phosphor treatment of Blood's launch video (kinetic type, red glow on black, a type event
-         on nearly every beat), in serum's own type: Open Mono Condensed Bold, uppercase, 230-300 px.
-         Not Blood's serif or logo: serum is a library for Blood, not a Blood product.
-         Type red #ff2d43 with a three-layer glow; ground #0a0a0a under a dark red radial backdrop.
-         Shader footage stays in full colour and is the only other colour.
+IDEA:    the shaders are the ink. Display type is never coloured: each display word is a window cut out of the
+         ground, and shader footage plays inside the letters. Everything else on screen is the gallery's own
+         interface type, small, on the left edge.
 
-MOTION:  words land over 5 f from 125% scale and 10 px blur (ease-out-expo), then drift 3% while held.
-         Exits stretch 1.6x wide and blur over 4 f (ease-in-expo). Footage punches in from 106% over its beat.
-         Name stamps land over 3 f from 130%. Code types 3 characters per frame.
+TYPE:    two roles, no others.
+  window   Open Mono Condensed Bold, tracking -0.02em, 440-860 px, centred. SHADERS, the count, and the `serum.`
+           wordmark (lowercase with its red full stop, as on the site). Filled with footage, never with a colour.
+  text     Open Mono Medium (Regular for code), sentence case or code as written, 30-72 px. Ink #f2f2f2 on the
+           ground #0a0a0a. Over footage it sits on a ground-coloured panel with an 8 px red left edge.
+  red      #dc1f3a only as a stamp background under white text, the panel edge, line numbers and the caret.
+  No glow, no blur, no uppercase outside the window words, no red type.
+
+MOTION:  windows land from 105% over 5 f (ease-out-expo) and leave by swelling: the letter stroke grows over 5 f
+         until the footage floods the frame, and the next shot cuts in on the beat. Captions and stamps print left
+         to right over 4 f. Code types. Footage settles from 106% over its first beat. Nothing fades.
 
 SHOTS:   (beats)
-  0-6    a red rule draws across, then SHADERS / FOR / BLOOD land one per beat and stretch out.
-  6-22   reel: 16 showpieces, one per beat, each with a red name stamp.
-  22-30  count: 00 -> 70 over 4 beats while the 70-cell grid switches on cell by cell; SHADERS lands with 70;
-         at beat 28 the dimming lifts and the full grid plays.
-  30     LIVE.
-  31-35  gravity_lens following a drawn cursor.
-  35-37  FOLLOWS / YOUR CURSOR.
-  37-41  prism_beam following the cursor.
-  41-46  the two-line snippet types in beside caustic_pool.
-  46-50  TWO LINES / OF BLOOD.
-  50-56  serum wordmark, the URL typing in, "v0.1.0 · WGSL shaders for Blood".
+  0-4    SHADERS as a window; the shader inside changes every beat (caustic_pool, desert_dunes, curl_streams,
+         stained_glass). Beat 2 "for Blood" prints under it; beat 3 the `serum v0.1.0` stamp. Swells into the reel.
+  4-16   reel: 12 shaders full frame, one per beat. One panel stays bottom-left and shows the call that loads the
+         shader on screen, `serum.load("neon_tubes")`; only the id changes on the cut.
+  16-20  the count 00 -> 70 as a window onto the 70-cell grid, cells switching on with the count. Lands on 70 at
+         beat 18 with "shaders" under it. Swells open.
+  20-24  the whole grid playing, "70 shaders" in the band under it. Beat 22: the 58 others dim, the 12 pointer
+         shaders stay lit, and the stamp "12 follow the pointer" prints.
+  24-28  gravity_lens following a drawn cursor; a stamp rides the cursor with its live coordinates.
+  28-32  prism_beam, the same.
+  32-40  the two lines type into the same panel on an empty ground (line numbers 1 and 2). Beat 36: caustic_pool,
+         the shader they load, fills the frame behind the panel. Beat 37: the stamp "two lines of Blood".
+  40-48  `serum.` as a window onto ink_bloom. Beat 42 the URL types; beat 44 `v0.1.0` and "WGSL shaders for Blood".
 
-BANNED:  Blood's logo, mascot and serif face; tinting shader footage; text over footage other than name stamps;
-         crossfades; cuts faster than one per beat (WCAG 2.3.1 allows at most 3 flashes per second).
+FACTS:   70 and 12 are counted from `public/loops/index.json` at render time, not typed in.
 
-SOUND:   numpy synthesis at 128 BPM: A minor pad ducked by a kick on every beat from the reel to the code,
-         off-beat hats, a tick on each cut, a noise-and-tom hit on each word, low thumps when 70 lands and on
-         the wordmark. Two-pass loudnorm to -14 LUFS, -1 dBTP.
+BANNED:  Blood's logo, mascot and serif face; glow; tinting shader footage; a full-screen word with no shader in
+         it; loose text over footage without a panel; crossfades; cuts faster than one per beat (WCAG 2.3.1 allows
+         at most 3 flashes per second); the word "original".
 
-QA:      stills on each section's landing beat; hits within one frame on the decoded MP4.
+QA:      stills on each section's landing beat and on each swell; hits within one frame on the decoded MP4.

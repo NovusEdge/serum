@@ -63,20 +63,29 @@ export function cursorAt(shader: string, frame: number): Pointer {
   return catmullRom(CURSOR_PATHS[shader], frame / POINTER_LAP);
 }
 
+// The shaders that play inside the letters of the opening word, one per beat. Chosen for saturated
+// colour edge to edge: a dark or centred subject, or black shapes, leaves the letterforms unreadable.
+export const OPEN = ["caustic_pool", "desert_dunes", "curl_streams", "stained_glass"] as const;
+export const REEL_SHOTS = REEL.filter((id) => !(OPEN as readonly string[]).includes(id));
+
+const reel = OPEN.length;
+const count = reel + REEL_SHOTS.length;
+
 /** Section starts, in beats. */
 export const B = {
-  title: 0, // SHADERS / FOR / BLOOD
-  reel: 6, // one shader per beat
-  count: 22, // 0 -> 70 over the grid
-  countLands: 26,
-  live: 30, // LIVE
-  lens: 31,
-  cursorWords: 35, // FOLLOWS / YOUR CURSOR
-  prism: 37,
-  code: 41,
-  twoLines: 46,
-  end: 50,
-  out: 56,
+  open: 0, // SHADERS as a window onto one shader per beat
+  forBlood: 2,
+  reel, // one full-frame shader per beat
+  count, // 00 -> 70 as a window onto the grid
+  countLands: count + 2,
+  grid: count + 4, // all 70 playing
+  interactive: count + 6, // only the pointer shaders stay lit
+  lens: count + 8,
+  prism: count + 12,
+  code: count + 16, // the two lines type
+  codeRuns: count + 20, // the shader they load fills the frame
+  end: count + 24,
+  out: count + 32,
 } as const;
 
 export const DURATION = beat(B.out);
@@ -84,8 +93,16 @@ export const DURATION = beat(B.out);
 /** Picture events the score hits, by frame. */
 export const CUES = {
   beats: Array.from({ length: B.out }, (_, n) => beat(n)),
-  cuts: [...REEL.map((_, i) => beat(B.reel + i)), beat(B.count), beat(B.live), beat(B.lens), beat(B.cursorWords), beat(B.prism), beat(B.code), beat(B.twoLines)],
-  words: [beat(1), beat(2), beat(3), beat(B.live), beat(B.cursorWords), beat(B.cursorWords + 1), beat(B.twoLines), beat(B.twoLines + 1)],
+  cuts: [
+    ...Array.from({ length: B.count - 1 }, (_, i) => beat(i + 1)),
+    beat(B.count),
+    beat(B.grid),
+    beat(B.lens),
+    beat(B.prism),
+    beat(B.code),
+    beat(B.codeRuns),
+  ],
+  words: [beat(B.open), beat(B.forBlood), beat(B.interactive), beat(B.codeRuns + 1), beat(B.end + 2), beat(B.end + 4)],
   thumps: [beat(B.countLands), beat(B.end)],
   pulse: [beat(B.reel), beat(B.code)],
   end: beat(B.end),
