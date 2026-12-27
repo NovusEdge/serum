@@ -4,15 +4,15 @@
 struct Params {
   // @color default(#f7f3ea) label("Paper")
   paper: vec3f,
-  // @color default(#f2a48f) label("Gradient warm")
+  // @color default(#ee6a50) label("Gradient warm")
   warm: vec3f,
-  // @color default(#94b4d8) label("Gradient cool")
+  // @color default(#2b5fa8) label("Gradient cool")
   cool: vec3f,
-  // @color default(#f7dc9a) label("Gradient accent")
+  // @color default(#f4c95d) label("Gradient accent")
   accent: vec3f,
-  // @range(5, 24) default(6.5) unit("px") label("Dot pitch")
+  // @range(5, 24) default(8) unit("px") label("Dot pitch")
   pitch: f32,
-  // @range(0.2, 1) default(0.7) label("Ink strength")
+  // @range(0.2, 1) default(0.85) label("Ink strength")
   ink: f32,
   // @range(0, 10) default(1) unit("px") label("Misregistration")
   slip: f32,

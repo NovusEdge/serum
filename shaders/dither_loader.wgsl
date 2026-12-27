@@ -41,14 +41,17 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
 
   if (outer < -0.014) {
     let soft = params.front;
-    let grown = smoothstep(0.02, 0.78, t);
-    // Starts and ends far enough outside the bar that the wobble cannot leave stray pixels.
+    let grown = smoothstep(0.02, 0.7, t);
+    // A second front empties the bar from the left; fading the whole fill shows the dither grid.
+    let left = smoothstep(0.74, 0.97, t);
+    // Both fronts start and end far enough outside the bar that the wobble cannot reach into it.
     let head = mix(-wide - 0.5 * soft, wide + 1.5 * soft, grown);
+    let tail = mix(-wide - 1.5 * soft, wide + 0.5 * soft, left);
     let wobble = clamp(1.6 * gnoise3(vec3f(p * 13.0, 0.0) + vec3f(0.0, cos(turn), sin(turn))), -0.5, 0.5);
-    let density = (head - p.x) / soft + wobble;
-    // The full bar dissolves away before the loop restarts from empty.
-    let keep = 1.0 - smoothstep(0.84, 0.98, t);
-    if (min(density, 1.0) * keep > threshold) {
+    // The subtracted terms drop the lone pixels of a barely started or nearly gone fill.
+    let ahead = (head - p.x) / soft - 0.3 * (1.0 - smoothstep(0.0, 0.15, grown));
+    let behind = (p.x - tail) / soft - 0.3 * smoothstep(0.85, 1.0, left);
+    if (min(ahead, behind) + wobble > threshold) {
       let sheen = fract(p.x * 1.3 - p.y * 1.3 - 3.0 * t);
       let glint = smoothstep(0.75, 0.88, sheen) * (1.0 - smoothstep(0.88, 1.0, sheen));
       col = mix(params.fill, vec3f(1.0), 0.45 * step(threshold, glint * 0.8));

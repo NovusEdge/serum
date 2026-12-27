@@ -1,1 +1,1 @@
-{"ids": ["bayer_gradient", "dither_wave", "dither_landscape", "dither_orb", "halftone_cmyk", "dither_loader", "mesh_gradient", "grain_gradient", "liquid_chrome", "fluted_glass", "god_rays", "ascii_field", "smoke_ring"], "fix_round": false}
+{"ids": ["bayer_gradient", "dither_wave", "dither_landscape", "dither_orb", "halftone_cmyk", "dither_loader", "mesh_gradient", "grain_gradient", "liquid_chrome", "fluted_glass", "god_rays", "ascii_field", "smoke_ring"], "fix_round": true}

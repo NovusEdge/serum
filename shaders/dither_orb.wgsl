@@ -12,7 +12,7 @@ struct Params {
   dither: u32,
   // @range(0.15, 0.45) default(0.36) label("Radius")
   radius: f32,
-  // @range(0, 1) default(0.3) label("Surface relief")
+  // @range(0, 1) default(0.55) label("Surface relief")
   relief: f32,
   // @range(0, 1) default(0.9) label("Rim light")
   rim: f32,
@@ -33,8 +33,8 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let away = (frame.pointer - 0.5) * frame.resolution / min(frame.resolution.x, frame.resolution.y);
   let push = clamp(vec2f(away.x, -away.y) * 2.5, vec2f(-1.4), vec2f(1.4));
   let light = normalize(vec3f(
-    -0.72 + push.x + 0.12 * cos(turn),
-    0.48 + push.y + 0.12 * sin(turn),
+    -0.7 + push.x + 0.4 * cos(turn),
+    0.4 + push.y + 0.4 * sin(turn),
     0.42));
 
   let n = vec3f(q, sqrt(1.0 - d * d));
