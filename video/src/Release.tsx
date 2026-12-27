@@ -2,7 +2,7 @@ import { Audio, Video } from "@remotion/media";
 import type { CSSProperties, ReactNode } from "react";
 import { AbsoluteFill, Easing, Img, Sequence, interpolate, random, staticFile, useCurrentFrame } from "remotion";
 import index from "../public/loops/index.json";
-import { B, OPEN, REEL_SHOTS, beat, cursorAt } from "./timeline";
+import { B, END_CLIP_FRAMES, OPEN, REEL_SHOTS, beat, cursorAt } from "./timeline";
 
 const GROUND = "#0a0a0a";
 const INK = "#f2f2f2";
@@ -286,8 +286,6 @@ function Code() {
   );
 }
 
-const INK_BLOOM_FRAMES = 90;
-
 function End() {
   const f = useCurrentFrame();
   const total = len(B.end, B.out);
@@ -297,7 +295,7 @@ function End() {
     <Window
       size={440}
       // The capture is shorter than the end card at slow tempos; slowed so it never runs out.
-      footage={<Clip name="open-ink_bloom" rate={Math.min(1, (INK_BLOOM_FRAMES - 2) / total)} />}
+      footage={<Clip name="end-ink_bloom" rate={Math.min(1, (END_CLIP_FRAMES - 2) / total)} />}
       word={(mask) => (
         <>
           serum<span style={{ color: mask ? "#000" : RED }}>.</span>

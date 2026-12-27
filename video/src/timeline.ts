@@ -108,6 +108,9 @@ export const CUES = {
   end: beat(B.end),
 };
 
+// The end card's 8 beats are 113 frames at 128 BPM; 150 covers them at full speed down to 96 BPM.
+export const END_CLIP_FRAMES = 150;
+
 export const CLIPS: Clip[] = [
   ...REEL.map((shader) => ({ name: `reel-${shader}`, shader, frames: 30, start: 1 })),
   ...(["gravity_lens", "prism_beam"] as const).map((shader) => ({
@@ -118,4 +121,5 @@ export const CLIPS: Clip[] = [
     pointer: (f: number) => cursorAt(shader, f),
   })),
   { name: "code-caustic_pool", shader: "caustic_pool", frames: 210, start: 2 },
+  { name: "end-ink_bloom", shader: "ink_bloom", frames: END_CLIP_FRAMES, start: 0 },
 ];
