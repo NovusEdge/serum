@@ -46,3 +46,16 @@
 | string_harmonics | showpiece | animated | no | 2 | Several glowing strings vibrating in standing-wave harmonics, nodes still and antinodes blurred with light. |
 | paper_cutout | showpiece | animated | no | 2 | Layered paper-cut hills with soft drop shadows between layers, scrolling in parallax under a paper sun. |
 | column_hall | showpiece | animated | no | 2 | An endless colonnade receding into warm fog, the camera dollying exactly one column spacing per loop, raymarched. |
+| bayer_gradient | background | animated | no | 4 | A slow two-colour gradient rendered through an 8x8 Bayer matrix, the 1-bit dithered look, behind a hero or a docs header. |
+| dither_wave | background | animated | no | 4 | A flowing noise field quantised to a four-colour palette with ordered dither, palette presets from handheld green to ink on paper, behind a landing page. |
+| dither_landscape | showpiece | animated | no | 4 | Layered hills, a sun and drifting clouds in 1-bit noise dither, a looping retro adventure-game scene. |
+| dither_orb | showpiece | animated | yes | 4 | A lit sphere shaded only in dithered black and white; the pointer moves the light around it. |
+| halftone_cmyk | pattern | animated | no | 4 | Four rotated cyan, magenta, yellow and black dot screens over a drifting gradient, a misregistration slider, for a print-themed section or poster. |
+| dither_loader | ui | animated | no | 4 | A progress bar that fills with a dissolving dither front, for a loading or upload state. |
+| mesh_gradient | background | animated | no | 4 | Four to six colour points drifting and blending smoothly with optional grain, behind a product hero or sign-up card. |
+| grain_gradient | background | animated | no | 4 | Soft gradient shapes under heavy tactile film grain, behind a portfolio header or an editorial page. |
+| liquid_chrome | showpiece | animated | yes | 4 | A liquid-metal blob with banded reflections; the pointer pushes and dents its surface. |
+| fluted_glass | texture | animated | no | 4 | Reeded glass refracting a colourful field drifting behind vertical flutes, flute width and refraction sliders, for a card or panel surface. |
+| god_rays | background | animated | no | 4 | Light shafts from an off-screen source cutting through slow drifting dust, behind a launch page or a quiet hero. |
+| ascii_field | pattern | animated | yes | 4 | A noise field drawn as ASCII characters from a tiny built-in bitmap font; the pointer stirs the field around it. |
+| smoke_ring | showpiece | animated | no | 4 | A soft turbulent ring of smoke turning in place, lit from within against a dark ground. |

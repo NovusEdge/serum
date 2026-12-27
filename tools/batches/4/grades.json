@@ -1,0 +1,15 @@
+[
+  {"id": "bayer_gradient", "looks": 4, "usefulness": 4, "notes": "Fix landed: the gradient now sweeps in a round diagonal arc and the dither bands read cleanly. Loop is seamless."},
+  {"id": "dither_wave", "looks": 4, "usefulness": 4, "notes": "Fix landed: four close greens now sit behind text and the contours still read. Slightly muddy; a lighter fourth tone would lift it."},
+  {"id": "dither_landscape", "looks": 4, "usefulness": 4, "notes": "Fix landed: flat hills, pines, striped sun and clouds read at once. Hills use two greys, so the about line's '1-bit' is now wrong."},
+  {"id": "dither_orb", "looks": 4, "usefulness": 3, "notes": "Fix landed: the terminator now sweeps from gibbous to crescent across the loop, and it reads as a lit moon. Seamless."},
+  {"id": "halftone_cmyk", "looks": 4, "usefulness": 3, "notes": "Fix landed: saturated inks and the print punch are back. Still loud behind content and still a near-duplicate of halftone_waves."},
+  {"id": "dither_loader", "looks": 4, "usefulness": 4, "notes": "Fix landed: the bar fills, then wipes out behind the same dither front; no dot grid, no stray pixels. Track sits empty a little long."},
+  {"id": "mesh_gradient", "looks": 4, "usefulness": 5, "notes": "Unchanged, as no fix was asked: still the drop-in hero gradient, smooth blends, themable points, seamless loop."},
+  {"id": "grain_gradient", "looks": 4, "usefulness": 4, "notes": "Fix landed: the pale hotspot now melts into the ember with no speckled edge. Grain and colour as rich as before."},
+  {"id": "liquid_chrome", "looks": 5, "usefulness": 4, "notes": "Fix landed: black outlines are gone and the copper now reflects, so the whole drop reads as polished metal. Best of the batch."},
+  {"id": "fluted_glass", "looks": 4, "usefulness": 4, "notes": "Fix landed: colour now steps rib to rib and bends at the flute edges, so it reads as refraction. Dark gaps between ribs still heavy."},
+  {"id": "god_rays", "looks": 4, "usefulness": 4, "notes": "Fix landed: amber shafts and visible dust motes. Dust now also speckles the unlit right side; fade it outside the shafts for text."},
+  {"id": "ascii_field", "looks": 4, "usefulness": 4, "notes": "Fix landed: bright clusters are gone, swirls still read and glyphs stay legible. Calm enough to sit behind a terminal-style hero."},
+  {"id": "smoke_ring", "looks": 4, "usefulness": 4, "notes": "Fix landed: the ring now fills the frame's height and the glowing filaments read. Loop frames still look alike, so motion is subtle."}
+]
