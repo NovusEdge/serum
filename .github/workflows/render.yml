@@ -3,7 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [shaders/**, serum-build/**, package.lock, .github/workflows/render.yml, site/scripts/encode-loops.ts, site/src/data.ts]
+    # site/** too, because main's run also deploys the gallery; renders hit the cache when only site/ changed.
+    paths: [shaders/**, serum-build/**, package.lock, .github/workflows/render.yml, site/**]
   # PRs render too, so a shader batch can be graded from its loops before it merges.
   pull_request:
     paths: [shaders/**, serum-build/**, package.lock, .github/workflows/render.yml, site/scripts/encode-loops.ts, site/src/data.ts]
@@ -109,3 +110,39 @@ jobs:
           name: site-data
           path: site/data
           compression-level: 0
+
+  deploy:
+    needs: assemble
+    # Only main publishes; a failed assemble leaves the last good gallery up.
+    if: ${{ github.ref == 'refs/heads/main' && needs.assemble.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+        working-directory: site
+      - run: npm run build
+        working-directory: site
+      - uses: actions/download-artifact@v8
+        with:
+          name: site-data
+          path: site/dist/data
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+      - id: pages
+        uses: actions/deploy-pages@v5

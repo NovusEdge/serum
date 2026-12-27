@@ -13,6 +13,10 @@
   <img alt="wgsl" src="https://img.shields.io/badge/wgsl-webgpu-dc1f3a?style=flat-square&labelColor=0a0a0a">
 </p>
 
+<p align="center">
+  <a href="https://blshaders.khimani.dev"><b>Try all 70 live in the browser →</b></a>
+</p>
+
 ## Shaders
 
 <!-- shader-grid:start -->
