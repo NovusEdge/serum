@@ -1,6 +1,6 @@
 # serum v0.2.0 release video
 
-GOAL:    in under 30 s a viewer sees that serum is 70 WGSL shaders for Blood, that 12 follow the pointer, that one
+GOAL:    in under 30 s a viewer sees that serum is 83 WGSL shaders for Blood, that 15 follow the pointer, that one
          loads in two lines, and goes to blshaders.khimani.dev.
 
 OUTPUT:  Remotion 4.0.551, 1920x1080, H.264 yuv420p + AAC 320k, `out/serum-v0.2.0.mp4`.
@@ -40,23 +40,23 @@ MOVES:   every section boundary is one of four 5-frame moves, each finishing on 
   The text panel never leaves between the pointer shots and the code: it is edited in place.
 
 SHOTS:   (beats)
-  0-5    SHADERS as a window; the shader inside changes every beat (caustic_pool, desert_dunes, curl_streams,
-         paper_cutout, stained_glass). Beat 2 "for Blood" prints under it; beat 3 the `serum v0.2.0` stamp.
+  0-5    SHADERS as a window; the shader inside changes every beat (caustic_pool, mesh_gradient, halftone_cmyk,
+         curl_streams, stained_glass). Beat 2 "for Blood" prints under it; beat 3 the `serum v0.2.0` stamp.
   5      SWELL: the word opens onto stained_glass, which plays on as the first reel shot.
   5-17   reel: 12 shaders full frame, one per beat. One panel stays bottom-left and shows the call that loads the
          shader on screen, `serum.load("neon_tubes")`; only the id changes on the cut.
   17     PINCH: the last reel shot (vhs_tape) closes down into the digits 00.
-  17-21  the count 00 -> 70 as a window onto the 70-cell grid, cells switching on with the count. Lands on 70 at
+  17-21  the count 00 -> 83 as a window onto the 83-cell grid, cells switching on with the count. Lands on 83 at
          beat 19 with "shaders" under it.
   21     SWELL: the digits open onto the grid they were showing.
-  21-25  the whole grid playing, "70 shaders" in the band under it. Beat 23: the 58 others dim, the 12 pointer
-         shaders stay lit, and the stamp "12 follow the pointer" prints.
-  25     ZOOM: the grid scales about the gravity_lens cell until it fills the frame; cut to the 1080p capture.
-  25-29  gravity_lens following a drawn cursor; a stamp rides the cursor with its live coordinates.
-  29     PUSH: gravity_lens out left, prism_beam in from the right; the panel stays and its id changes.
-  29-33  prism_beam, the same.
-  33     PUSH: prism_beam out left onto empty ground; the panel stays.
-  33-37  the caption is edited into the snippet: `prism_beam` is deleted and `caustic_pool` typed (beat 33-34),
+  21-25  the whole grid playing, "83 shaders" in the unfilled end of its last row. Beat 23: the 68 others dim,
+         the 15 pointer shaders stay lit, and the stamp "15 follow the pointer" prints.
+  25     ZOOM: the grid scales about the liquid_chrome cell until it fills the frame; cut to the 1080p capture.
+  25-29  liquid_chrome dented by a drawn cursor; a stamp rides the cursor with its live coordinates.
+  29     PUSH: liquid_chrome out left, gravity_lens in from the right; the panel stays and its id changes.
+  29-33  gravity_lens, the same.
+  33     PUSH: gravity_lens out left onto empty ground; the panel stays.
+  33-37  the caption is edited into the snippet: `gravity_lens` is deleted and `caustic_pool` typed (beat 33-34),
          `1  let sh = ` opens in front of the call and `?` closes it (beat 34), line 2 types (beat 34.5-36.5).
   37     the shader the two lines load spreads out from behind the panel to fill the frame.
   37-41  caustic_pool behind the panel. Beat 38: the stamp "two lines of Blood".
@@ -72,7 +72,7 @@ SHOTS:   (beats)
 
 SOUND:   the score plays one frame late, so a hit lands on its picture event in the decoded file.
 
-FACTS:   70 and 12 are counted from `public/loops/index.json` at render time, not typed in.
+FACTS:   83 and 15 are counted from `public/loops/index.json` at render time, not typed in.
 
 BANNED:  Blood's mascot and serif face, and its drop mark anywhere but the question card; glow; tinting shader
          footage; a full-screen word with no shader in it (the question card excepted); loose text over footage without a panel; crossfades; cuts faster than one per beat (WCAG 2.3.1 allows

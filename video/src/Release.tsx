@@ -286,7 +286,12 @@ function Count() {
   const swell = useSwell(lifts, 3000);
   // Ends a frame early so the cell has filled the frame on the last frame before the cut to the real shot.
   const zoom = interpolate(f, [total - 1 - MOVE, total - 1], [1, CELL_FILLS_FRAME], { ...clamp, easing: expoIn });
-  const band = (1080 - ROWS * CELL_H) / 2;
+  // The caption takes the unfilled end of the last grid row when that leaves room, else the band under the grid.
+  const spare = COLS * ROWS - index.shaders.length;
+  const caption: CSSProperties =
+    spare >= 5
+      ? { left: (COLS - spare) * CELL_W + 40, top: GRID_TOP + (ROWS - 1) * CELL_H, height: CELL_H }
+      : { left: EDGE, bottom: 0, height: GRID_TOP };
   return (
     <Window
       size={COUNT_SIZE}
@@ -303,7 +308,7 @@ function Count() {
       below={<div style={{ opacity: swell > 0 ? 0 : 1 }}>{<CountCaption at={lands} />}</div>}
     >
       {f >= lifts && zoom === 1 && (
-        <div style={{ position: "absolute", left: EDGE, bottom: 0, height: band, display: "flex", alignItems: "center", gap: 32, ...text, fontSize: 48, color: INK }}>
+        <div style={{ position: "absolute", ...caption, display: "flex", alignItems: "center", gap: 32, ...text, fontSize: 48, color: INK }}>
           <div>{index.shaders.length} shaders</div>
           <Wipe at={dimAt} style={stamp}>
             {interactive} follow the pointer

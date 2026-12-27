@@ -28,21 +28,23 @@ export interface Clip {
 
 /** Captured as `reel-<id>`, 30 frames each. */
 export const REEL = [
+  // the five in OPEN
   "caustic_pool",
-  "neon_tubes",
-  "desert_dunes",
-  "jellyfish_drift",
-  "bauhaus_grid",
-  "ringed_planet",
+  "mesh_gradient",
+  "halftone_cmyk",
   "curl_streams",
-  "ink_bloom",
-  "low_poly_sea",
-  "julia_morph",
-  "grass_ball",
-  "paper_cutout",
   "stained_glass",
-  "column_hall",
-  "lightning_arc",
+  // the rest of the reel, in shot order: dark and light frames alternate where they can
+  "neon_tubes",
+  "dither_landscape",
+  "smoke_ring",
+  "bauhaus_grid",
+  "fluted_glass",
+  "ink_bloom",
+  "god_rays",
+  "grass_ball",
+  "grain_gradient",
+  "dither_wave",
   "vhs_tape",
 ] as const;
 
@@ -50,7 +52,7 @@ export const REEL = [
 // saturated colour edge to edge: a dark or centred subject, or black shapes, leaves the letterforms
 // unreadable. The word swells open onto the last one, which plays on as the first reel shot: that
 // clip runs two beats, and 30 frames cover two beats down to 120 BPM.
-export const OPEN = ["caustic_pool", "desert_dunes", "curl_streams", "paper_cutout", "stained_glass"] as const;
+export const OPEN = ["caustic_pool", "mesh_gradient", "halftone_cmyk", "curl_streams", "stained_glass"] as const;
 
 /** In REEL (so still captured) but not shown. The reel runs 12 beats: REEL less OPEN less these, plus the hand-over shot. */
 const BENCHED: readonly string[] = [];
@@ -58,8 +60,9 @@ const BENCHED: readonly string[] = [];
 // The last one closes down into the count's digits, so it wants colour across the whole frame.
 export const REEL_SHOTS = [OPEN[OPEN.length - 1], ...REEL.filter((id) => !BENCHED.includes(id) && !(OPEN as readonly string[]).includes(id))];
 
-/** The two pointer shots, in order. Both must be `interactive` in index.json. Captured as `pointer-<id>`. */
-export const POINTERS = ["gravity_lens", "prism_beam"] as const;
+// The two pointer shots, in order. Both must be `interactive` in index.json. Captured as
+// `pointer-<id>`. The grid zooms into the first one's cell, so its subject should sit mid-frame.
+export const POINTERS = ["liquid_chrome", "gravity_lens"] as const;
 
 /** The shader the two-line snippet loads. Captured as `code-<id>`. */
 export const CODE_SHADER = "caustic_pool";
@@ -68,9 +71,13 @@ export const CODE_SHADER = "caustic_pool";
 export const END_SHADER = "ink_bloom";
 
 // Closed Catmull-Rom through these points, one path per pointer shot; one lap per POINTER_LAP frames.
+// A shot shows about the first 60 frames, so the first three points are the ones seen. The first
+// path must start at the centre: the grid cell it is matched to was rendered with the pointer there.
 const CURSOR_PATHS: Pointer[][] = [
+  // liquid_chrome: the drop fills x 0.29-0.70, y 0.13-0.83. Out to its right flank and down, pressing the rim.
+  [[0.5, 0.5], [0.66, 0.4], [0.62, 0.68], [0.38, 0.7], [0.34, 0.36]],
+  // gravity_lens: wide, so the hole drags the rings across the frame.
   [[0.5, 0.5], [0.72, 0.38], [0.66, 0.66], [0.3, 0.6], [0.34, 0.36]],
-  [[0.45, 0.5], [0.62, 0.32], [0.7, 0.62], [0.4, 0.7], [0.3, 0.42]],
 ];
 const POINTER_LAP = 105;
 
