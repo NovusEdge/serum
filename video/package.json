@@ -15,6 +15,7 @@
     "remotion": "4.0.551"
   },
   "devDependencies": {
+    "@strudel/web": "^1.4.0",
     "@types/react": "^19",
     "playwright": "1.66.1",
     "typescript": "^7.1.2",

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>score</title>
+    <script type="module">
+      import { getAudioContext, initStrudel, renderPatternAudio, setAudioContext } from "@strudel/web";
+      import { track } from "./track.mjs";
+
+      // render.mjs calls this with the cue sheet; the WAV leaves through a download it intercepts.
+      window.renderScore = async (cue) => {
+        await initStrudel();
+        // renderPatternAudio awaits close() on the current context, which throws if Strudel's setup
+        // has already closed it; hand it a fresh one.
+        if (getAudioContext().state === "closed") setAudioContext(new AudioContext());
+        const pattern = track(cue);
+        await renderPatternAudio(pattern, cue.bpm / 60 / 4, 0, cue.B.out / 4, 48000, 256, false, "score");
+      };
+      window.scoreReady = true;
+    </script>
+  </head>
+  <body></body>
+</html>

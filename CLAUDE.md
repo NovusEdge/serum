@@ -28,6 +28,6 @@ A curated library of WGSL shaders for Blood's `pkg/shader`, built with Blood 0.0
 
 ## Release video (`video/`)
 
-- Order, from `video/`: `scripts/fetch-data.sh` (data from the deployed gallery), `npm run capture` (laptop only, headed Chromium, ~1 s per 1080p frame), `node score/cues.mjs | uv run score/score.py out/score-raw.wav && score/master.sh out/score-raw.wav public/score.wav`, `npm run render`.
+- Order, from `video/`: `scripts/fetch-data.sh` (data from the deployed gallery), `npm run capture` (laptop only, headed Chromium, ~1 s per 1080p frame), `node score/render.mjs out/score-raw.wav && score/master.sh out/score-raw.wav public/score.wav` (the score is Strudel code in `score/track.mjs`, rendered offline in headless Chromium; built-in synths only, because the common Strudel sample packs state no licence), `npm run render`.
 - Never run Remotion while a capture runs: the laptop has about 2 GB free and the capture tab is the process that gets killed.
 - Shot frames, clip lengths and the cursor path live in `video/src/timeline.ts`, which the composition, the capture page and the score all read. Change a cut there, then recapture the clips it touches and regenerate the score.
