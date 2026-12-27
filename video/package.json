@@ -1,0 +1,27 @@
+{
+  "name": "serum-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "capture": "node scripts/capture.mjs",
+    "studio": "remotion studio",
+    "render": "remotion render Release out/serum-v0.2.0.mp4"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.551",
+    "@remotion/media": "4.0.551",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.551"
+  },
+  "devDependencies": {
+    "@strudel/web": "^1.4.0",
+    "@types/react": "^19",
+    "playwright": "1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "8.4.6"
+  },
+  "allowScripts": {
+    "esbuild@0.28.1": true
+  }
+}

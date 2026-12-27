@@ -41,7 +41,7 @@ Every shader is original, passes automatic gates (CPU and GPU agreement, loop se
 ## Brand Commitments
 
 - Name: `serum`, lowercase.
-- The gallery matches Blood's visual world (blood-lang.org): near-black ground, monospace text, red accent used as highlight stamps, condensed display wordmark, dithered imagery. serum is a library for Blood, not an official Blood or Anomaly product: it uses its own wordmark and does not reuse Blood's logo, drop mark or proprietary font builds.
+- The gallery matches Blood's visual world (blood-lang.org): near-black ground, monospace text, red accent used as highlight stamps, condensed display wordmark, dithered imagery. serum is a library for Blood, not an official Blood or Anomaly product: it uses its own wordmark and does not reuse Blood's logo, drop mark or proprietary font builds. One exception, the owner's call on 2026-12-27: the v0.1.0 release video shows Blood's drop mark to say "for Blood", never beside or in place of serum's wordmark.
 
 ## Evidence on Hand
 
