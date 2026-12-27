@@ -1,6 +1,6 @@
 # serum
 
-A curated library of WGSL shaders for Blood's `pkg/shader`, built with Blood 0.0.23.
+A curated library of WGSL shaders for Blood's `pkg/shader`, built with Blood 0.0.24.
 
 ## Shader headers
 
