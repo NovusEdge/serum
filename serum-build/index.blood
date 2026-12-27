@@ -1,7 +1,7 @@
 namespace serum_build
 
 @derive(std.Json, Eq, Show)
-pub struct IndexEntry { pub id: str, pub name: str, pub about: str, pub tier: str, pub category: str, pub period: Option<f64>, pub frames: u64 }
+pub struct IndexEntry { pub id: str, pub name: str, pub about: str, pub tier: str, pub category: str, pub period: Option<f64>, pub frames: u64, pub interactive: bool }
 
 @derive(std.Json, Eq, Show)
 pub struct Index { pub fps: u64, pub width: u64, pub height: u64, pub shaders: Vec<IndexEntry> }
@@ -24,7 +24,7 @@ pub fn build_index(shaders: [(str, str)], rendered: [str], fps: u64) -> Index fa
         let frames = match h.period { .Some(p) => loop_times(p, fps).len(), .None => 0 }
         entries.push(IndexEntry {
             id: id.clone(), name: schema.meta.name.clone(), about: schema.meta.about.clone(),
-            tier: tier_name(h.tier), category: h.category.clone(), period: h.period, frames,
+            tier: tier_name(h.tier), category: h.category.clone(), period: h.period, frames, interactive: h.interactive,
         })
     }
     Index { fps, width: LOOP_W, height: LOOP_H, shaders: entries }

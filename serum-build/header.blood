@@ -3,7 +3,7 @@ namespace serum_build
 @derive(Eq, Show, Copy)
 pub enum Tier { Useful, Showpiece }
 
-pub struct Header { pub tier: Tier, pub category: str, pub period: Option<f64> }
+pub struct Header { pub tier: Tier, pub category: str, pub period: Option<f64>, pub interactive: bool }
 
 pub struct BuildError { pub id: str, pub msg: str }
 
@@ -44,7 +44,9 @@ pub fn parse_header(id: str, source: str, animated: bool) -> Header fails { Buil
         }
         if animated && period.is_none() { fail fail_on(id, "animated shader needs @serum period(seconds)") }
         if !animated && period.is_some() { fail fail_on(id, "static shader must not declare a period; tag it animated or drop period") }
-        return Header { tier, category, period }
+        // `interactive` is a bare item, so match whole words: a later item such as interactive_hint must not count.
+        let interactive = line.split(" ").any(|w| w.trim() == "interactive")
+        return Header { tier, category, period, interactive }
     }
     fail fail_on(id, "missing `// @serum tier(..) category(..)` line")
 }

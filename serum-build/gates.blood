@@ -99,7 +99,7 @@ priv fn seam(sh: shader.Shader, defaults: Vec<shader.V>, period: f64) -> Result<
 }
 
 pub fn check_source(id: str, source: str) -> Report {
-    let r = Report { id: id.clone(), header: Header { tier: .Useful, category: "", period: .None }, controls: 0, seam_psnr: .None, errors: [] }
+    let r = Report { id: id.clone(), header: Header { tier: .Useful, category: "", period: .None, interactive: false }, controls: 0, seam_psnr: .None, errors: [] }
     let sh = try { shader.load_source(id, source)? } catch { e => { r.errors.push("load: line ${e.line}: ${e.msg}"); return r } }
     if sh.runs() != .Anywhere { r.errors.push("load: shader is GPU-only"); return r }
     let schema = sh.schema()
