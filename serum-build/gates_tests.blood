@@ -25,6 +25,13 @@ test "a good static shader passes every gate" {
     assert r.seam_psnr.is_none()
 }
 
+test "hidden params do not count as controls" {
+    let hidden = "  // @hidden\n  a: vec4f,\n  // @hidden\n  b: vec4f,\n  // @hidden\n  c: vec4f,\n  // @hidden\n  d: vec4f,\n  // @hidden\n  e: vec4f,\n  // @hidden\n  f: vec4f,\n  // @hidden\n  g: vec4f,\n}\nfn shade"
+    let r = check_source("hidden", OK_STATIC.replace("}\nfn shade", hidden))
+    assert r.errors.len() == 0
+    assert r.controls == 3
+}
+
 test "fract(sin(..)) hashing is refused" {
     let src = OK_STATIC.replace("let g = fract(uv * params.cells);", "let g = vec2f(fract(sin(uv.x * 91.3) * 43758.5));")
     let r = check_source("sinhash", src)

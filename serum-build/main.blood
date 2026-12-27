@@ -61,6 +61,24 @@ priv fn cmd_render(only: [str]) -> bool needs { std.sys.Fs, std.sys.Stdio, std.s
     true
 }
 
+// The live WebGPU preview needs only these three files, so a new shader reaches it in seconds instead of waiting for CI's frame render.
+priv fn cmd_preview(id: str, out_dir: str) -> bool needs { std.sys.Fs } fails { BuildError, std.sys.IoError, std.Malformed } {
+    let files = shader_files("shaders")?
+    let .Some(f) = files.find(|f| f.0 == id) else { fail BuildError { id: id.clone(), msg: "no shader `$id` in shaders/" } }
+    let source = std.sys.Fs.read_text(f.1)?
+    let sh = try { shader.load_source(id, source)? } catch { e => fail BuildError { id: id.clone(), msg: "load: ${e.msg}" } }
+    let schema = sh.schema()
+    let header = parse_header(id, source, schema.animated())?
+    let defaults = shader.default_values(schema)
+    let default_texts: Vec<str> = [p.default.clone() for p in schema.params()]
+    let dir = std.path.join(out_dir, id)
+    std.sys.Fs.make_dir_all(dir)?
+    std.sys.write_text(std.path.join(dir, "source.wgsl"), source)?
+    std.sys.write_text(std.path.join(dir, "runtime.json"), shader.runtime_config(sh, defaults, 0.0, header.period.is_some()))?
+    std.sys.write_text(std.path.join(dir, "controls.json"), shader.controls_json(sh, defaults, default_texts))?
+    true
+}
+
 priv fn cmd_index() -> bool needs { std.sys.Fs } fails { BuildError, std.sys.IoError, std.Malformed } {
     let shaders: Vec<(str, str)> = []
     for f in shader_files("shaders")? { shaders.push((f.0.clone(), std.sys.Fs.read_text(f.1)?)) }
@@ -114,6 +132,13 @@ pub fn main() -> u8 fails { std.sys.IoError, std.Malformed } {
                 _ => ?,
             },
             "golden" if rest.len() == 0 || (rest.len() == 1 && rest[0] == "--update") => try { cmd_golden(rest.len() == 1)? } catch {
+                BuildError { id, msg } => {
+                    std.sys.Stdio.eprintln("FAIL $id: $msg")
+                    false
+                }
+                _ => ?,
+            },
+            "preview" if rest.len() == 2 => try { cmd_preview(rest[0], rest[1])? } catch {
                 BuildError { id, msg } => {
                     std.sys.Stdio.eprintln("FAIL $id: $msg")
                     false

@@ -8,8 +8,8 @@ import { defaultTexts } from "./values.ts";
 
 // Starting value; set from batch 1's run (plan Task 7, step 7).
 const AGREE_MIN_PSNR = 30;
-// The pointer at which `serum-build render` writes still_pointer.png (authoring plan Task 1A).
-const AGREE_POINTER: Pointer = [0.25, 0.25];
+// Interactive shaders are compared at the centred pointer only: pkg/shader's render_cpu takes no
+// pointer, so CI cannot render an off-centre frame to compare against.
 
 interface Result { id: string; t: number; pointer: Pointer; psnr: number; ok: boolean; error?: string }
 interface Report { ok: boolean; adapter: string; results: Result[]; error?: string }
@@ -55,7 +55,6 @@ async function run(): Promise<Report> {
         const mid = Math.floor(e.frames / 2);
         checks.push({ t: Math.fround((mid * e.period) / e.frames), url: dataUrl(e.id, frameFile(mid)), pointer: CENTRE });
       }
-      if (e.interactive) checks.push({ t: 0, url: dataUrl(e.id, "still_pointer.png"), pointer: AGREE_POINTER });
     }
     try {
       const [controls, runtime] = await Promise.all([fetchControls(e.id), fetchRuntime(e.id)]);

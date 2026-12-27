@@ -8,6 +8,13 @@ test "a complete header parses" {
     assert h.period == .Some(8.0)
 }
 
+test "interactive is read as a whole item only" {
+    let on = parse_header("i", "// @serum tier(showpiece) category(showpiece) period(8) interactive\n", true)?
+    let near = parse_header("j", "// @serum tier(showpiece) category(showpiece) period(8) interactive_hint\n", true)?
+    let off = parse_header("k", "// @serum tier(showpiece) category(showpiece) period(8)\n", true)?
+    assert on.interactive && !near.interactive && !off.interactive
+}
+
 test "a prose comment mentioning @serum is not the header" {
     let src = "// Tiling notes for the @serum gallery.\n// @serum tier(useful) category(ui)\n"
     let h = parse_header("p", src, false)?
