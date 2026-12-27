@@ -68,7 +68,8 @@ const browser = await chromium.launch({
 });
 // The tab's memory grows with every frame and Chromium kills it after 100 to 200 1080p frames on
 // this laptop, so each chunk gets a fresh page; the clip's ffmpeg stream stays open across pages.
-const CHUNK = 60;
+// Heavy shaders (liquid_chrome) crash a 60-frame page too: CHUNK=30 node scripts/capture.mjs ...
+const CHUNK = Number(process.env.CHUNK ?? 60);
 const wanted = process.argv.slice(2);
 const clips = wanted.length ? CLIPS.filter((c) => wanted.includes(c.name)) : CLIPS;
 try {
