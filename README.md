@@ -22,10 +22,23 @@
 <!-- shader-grid:start -->
 <table>
   <tr>
-    <td align="center"><img src="docs/readme/soft_bands.webp" width="260"><br><sub><b>Soft Bands</b> · background</sub></td>
-    <td align="center"><img src="docs/readme/dot_grid.png" width="260"><br><sub><b>Dot Grid</b> · pattern</sub></td>
+    <td align="center"><img src="docs/readme/ripple_water.webp" width="280"><br><sub><b>Ripple Water</b> · interactive</sub></td>
+    <td align="center"><img src="docs/readme/lightning_arc.webp" width="280"><br><sub><b>Lightning Arc</b> · interactive</sub></td>
+    <td align="center"><img src="docs/readme/grass_ball.webp" width="280"><br><sub><b>Grass Ball</b> · interactive</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/readme/gravity_lens.webp" width="280"><br><sub><b>Gravity Lens</b> · interactive</sub></td>
+    <td align="center"><img src="docs/readme/julia_morph.webp" width="280"><br><sub><b>Julia Morph</b> · showpiece</sub></td>
+    <td align="center"><img src="docs/readme/ink_bloom.webp" width="280"><br><sub><b>Ink Bloom</b> · showpiece</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/readme/aurora_veil.webp" width="280"><br><sub><b>Aurora Veil</b> · background</sub></td>
+    <td align="center"><img src="docs/readme/jellyfish_drift.webp" width="280"><br><sub><b>Jellyfish Drift</b> · showpiece</sub></td>
+    <td align="center"><img src="docs/readme/desert_dunes.webp" width="280"><br><sub><b>Desert Dunes</b> · showpiece</sub></td>
   </tr>
 </table>
+
+<p align="center"><sub>Interactive shaders follow the pointer in the <a href="https://blshaders.khimani.dev">live gallery</a>; these loops show their resting state. 61 more there, from backgrounds and textures to UI effects.</sub></p>
 <!-- shader-grid:end -->
 
 ## Use
