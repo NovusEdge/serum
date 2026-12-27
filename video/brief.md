@@ -67,7 +67,8 @@ SHOTS:   (beats)
   43-47  drips run from the stems and bowls of the word, each at its own pace, slowing as they lengthen; all
          have settled a beat before the card leaves.
   47     the card drains out the bottom over the 5 f before the beat; `serum.` lands on the beat.
-  47-55  `serum.` as a window onto ink_bloom. Beat 49 the URL types; beat 51 `v0.2.0` and "WGSL shaders for Blood".
+  47-55  `serum.` as a window onto ink_bloom. Beat 49 the URL types; beat 51 `v0.2.0` and "WGSL shaders for Blood";
+         beat 52 "Add your own: github.com/NovusEdge/serum" prints under them, the last thing to arrive.
 
 SOUND:   the score plays one frame late, so a hit lands on its picture event in the decoded file.
 

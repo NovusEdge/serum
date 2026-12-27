@@ -161,6 +161,9 @@ function EndCaptions() {
         </Wipe>
         <Wipe at={into(B.end, 4) + 3}>WGSL shaders for Blood</Wipe>
       </div>
+      <Wipe at={into(B.end, 5)} style={{ ...text, fontSize: 36, color: INK_2, marginTop: 44 }}>
+        Add your own: <span style={{ color: INK }}>github.com/NovusEdge/serum</span>
+      </Wipe>
     </div>
   );
 }

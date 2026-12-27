@@ -126,7 +126,7 @@ export const CUES = {
     beat(B.codeRuns),
     beat(B.ask),
   ],
-  words: [beat(B.open), beat(B.forBlood), beat(B.interactive), beat(B.codeRuns + 1), beat(B.ask), beat(B.end + 2), beat(B.end + 4)],
+  words: [beat(B.open), beat(B.forBlood), beat(B.interactive), beat(B.codeRuns + 1), beat(B.ask), beat(B.end + 2), beat(B.end + 4), beat(B.end + 5)],
   thumps: [beat(B.countLands), beat(B.blood), beat(B.end)],
   pulse: [beat(B.reel), beat(B.code)],
   end: beat(B.end),
