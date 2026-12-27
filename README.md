@@ -15,6 +15,8 @@
 
 <p align="center">
   <a href="https://blshaders.khimani.dev"><b>Try all 70 live in the browser →</b></a>
+  &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md"><b>Add your own →</b></a>
 </p>
 
 ## Shaders
@@ -41,6 +43,20 @@
 <p align="center"><sub>Interactive shaders follow the pointer in the <a href="https://blshaders.khimani.dev">live gallery</a>; these loops show their resting state. 61 more there, from backgrounds and textures to UI effects.</sub></p>
 <!-- shader-grid:end -->
 
+## Install
+
+serum hands you `pkg/shader` shaders, so a project needs both. `pkg/shader` ships with Blood; list it in your `package.blood`:
+
+```blood
+Dep { name: "shader", source: .Blood }
+```
+
+then add serum:
+
+```sh
+blood pkg add https://github.com/NovusEdge/serum --path=serum
+```
+
 ## Use
 
 ```blood
@@ -52,7 +68,7 @@ Each shader's controls (colours, ranges, toggles) come from annotations in its s
 
 ## Contribute
 
-New shaders go in `shaders/<id>.wgsl` and must pass the gates:
+Got a shader? Add it. New shaders go in `shaders/<id>.wgsl` and must pass the gates:
 
 ```sh
 blood run serum_build.main --release -- check <id>
