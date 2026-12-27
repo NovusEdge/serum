@@ -37,18 +37,25 @@ fn surface(p: vec2f, m: vec2f, lap: vec2f) -> vec2f {
   return vec2f(z, length(q) - radius);
 }
 
-// A studio seen in a mirror: softbox above, hard horizon, warm floor bounce.
-fn studio(r: vec3f) -> vec3f {
+// A studio seen in a mirror: softbox above, dark horizon, lit warm floor.
+// `soft` widens every edge where the surface turns fast, or thin bands alias.
+fn studio(r: vec3f, soft: f32) -> vec3f {
   let y = r.y + 0.08 * r.x * r.x;
-  let sky = mix(vec3f(0.93), params.cool * 0.45, smoothstep(0.05, 0.75, y));
-  let floor_light = mix(vec3f(0.02), params.warm * 0.8, smoothstep(0.05, 0.75, -y));
-  var c = mix(floor_light, sky, smoothstep(-0.02, 0.02, y));
-  c = mix(c, vec3f(0.015), smoothstep(0.03, 0.06, y) * (1.0 - smoothstep(0.13, 0.17, y)));
-  let box = smoothstep(0.42, 0.46, y) * (1.0 - smoothstep(0.62, 0.66, y)) * (1.0 - smoothstep(0.45, 0.55, abs(r.x + 0.15)));
+  let sky = mix(vec3f(0.95), params.cool * 0.45, smoothstep(0.2, 0.85, y));
+  var ground = mix(params.warm * 0.3, params.warm * 1.15, smoothstep(0.08, 0.4, -y));
+  ground = mix(ground, params.warm * 0.35, smoothstep(0.6, 0.95, -y));
+  let bounce = smoothstep(0.38 - soft, 0.46 + soft, -y) * (1.0 - smoothstep(0.54 - soft, 0.62 + soft, -y))
+    * (1.0 - smoothstep(0.3, 0.6 + soft, abs(r.x - 0.2)));
+  ground = mix(ground, mix(params.warm, vec3f(1.0), 0.7), bounce);
+  var c = mix(ground, sky, smoothstep(-soft, soft, y));
+  let horizon = smoothstep(-0.1 - soft, 0.02, y) * (1.0 - smoothstep(0.06, 0.2 + soft, y));
+  c = mix(c, params.warm * 0.08, horizon * 0.92);
+  let box = smoothstep(0.44 - soft, 0.44 + soft, y) * (1.0 - smoothstep(0.64 - soft, 0.64 + soft, y))
+    * (1.0 - smoothstep(0.5 - soft, 0.5 + soft, abs(r.x + 0.15)));
   c = mix(c, vec3f(1.15), box);
-  let strip = smoothstep(0.66, 0.7, r.x) * (1.0 - smoothstep(0.8, 0.84, r.x));
-  c += params.cool * strip * 0.8;
-  c += params.warm * (1.0 - smoothstep(-0.84, -0.66, r.x)) * 0.55;
+  let strip = smoothstep(0.68 - soft, 0.68 + soft, r.x) * (1.0 - smoothstep(0.82 - soft, 0.82 + soft, r.x));
+  c += params.cool * strip * 0.6;
+  c += params.warm * (1.0 - smoothstep(-0.86 - soft, -0.64 + soft, r.x)) * 0.45;
   return c;
 }
 
@@ -73,11 +80,13 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     let dy = surface(p + vec2f(0.0, e), m, lap).x - surface(p - vec2f(0.0, e), m, lap).x;
     let n = normalize(vec3f(-dx, -dy, 2.0 * e));
     let r = reflect(vec3f(0.0, 0.0, -1.0), n);
-    var chrome = studio(r) * params.metal;
+    var chrome = studio(r, 0.05 + 0.14 * (1.0 - clamp(n.z, 0.0, 1.0))) * params.metal;
     let fresnel = pow(1.0 - clamp(n.z, 0.0, 1.0), 3.0);
     chrome += params.metal * fresnel * 0.3;
     let key = max(dot(r, normalize(vec3f(-0.5, 0.7, 0.55))), 0.0);
-    chrome += vec3f(pow(key, 90.0));
+    chrome += vec3f(pow(key, 60.0));
+    let fill = max(dot(r, normalize(vec3f(0.55, -0.55, 0.6))), 0.0);
+    chrome += mix(params.warm, vec3f(1.0), 0.6) * pow(fill, 40.0) * 0.8;
     c = mix(back, chrome, cover);
   }
   c += (ign(px) - 0.5) / 255.0;

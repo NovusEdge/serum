@@ -4,15 +4,17 @@
 struct Params {
   // @color default(#f7f3ea) label("Paper")
   paper: vec3f,
-  // @color default(#ee6a50) label("Gradient warm")
+  // @color default(#f2a48f) label("Gradient warm")
   warm: vec3f,
-  // @color default(#2b5fa8) label("Gradient cool")
+  // @color default(#94b4d8) label("Gradient cool")
   cool: vec3f,
-  // @color default(#f4c95d) label("Gradient accent")
+  // @color default(#f7dc9a) label("Gradient accent")
   accent: vec3f,
-  // @range(5, 24) default(9) unit("px") label("Dot pitch")
+  // @range(5, 24) default(6.5) unit("px") label("Dot pitch")
   pitch: f32,
-  // @range(0, 10) default(1.6) unit("px") label("Misregistration")
+  // @range(0.2, 1) default(0.7) label("Ink strength")
+  ink: f32,
+  // @range(0, 10) default(1) unit("px") label("Misregistration")
   slip: f32,
   // @range(0.5, 3) default(1.2) label("Gradient scale")
   scale: f32,
@@ -51,8 +53,8 @@ fn screen_dot(px: vec2f, plate: u32, angle: f32, offset: vec2f) -> f32 {
   // Radius goes with sqrt so dot area tracks the tone.
   let r = 0.6 * sqrt(tone);
   let edge = 0.75 / pitch;
-  let ink = 1.0 - smoothstep(r - edge, r + edge, length(fract(g) - 0.5));
-  return ink * smoothstep(0.0, edge, r);
+  let cover = 1.0 - smoothstep(r - edge, r + edge, length(fract(g) - 0.5));
+  return params.ink * cover * smoothstep(0.0, edge, r);
 }
 
 fn shade(uv: vec2f, px: vec2f) -> vec4f {

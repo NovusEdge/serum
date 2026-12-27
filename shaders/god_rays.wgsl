@@ -4,7 +4,7 @@
 struct Params {
   // @color default(#090d1a) label("Air")
   air: vec3f,
-  // @color default(#ffd9a0) label("Light")
+  // @color default(#ffb24d) label("Light")
   light: vec3f,
   // @range(-0.9, 0.9) default(-0.45) label("Source position")
   lamp_x: f32,
@@ -12,7 +12,7 @@ struct Params {
   shafts: f32,
   // @range(0, 1) default(0.6) label("Cloud")
   cloud: f32,
-  // @range(0, 1) default(0.6) label("Dust")
+  // @range(0, 1) default(0.75) label("Dust")
   dust: f32,
   // @range(0.4, 1.8) default(1) label("Brightness")
   brightness: f32,
@@ -49,20 +49,24 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
 
   var mote = 0.0;
   for (var layer = 0; layer < 2; layer++) {
-    let grid = p * (16.0 + 13.0 * f32(layer)) + f32(layer) * 41.0;
+    let grid = p * (10.0 + 9.0 * f32(layer)) + f32(layer) * 41.0;
     let id = floor(grid);
     let h = hash22(id);
     let turn = TAU * (phase + hash12(id + 37.0));
     let at = fract(grid) - 0.5 - (h - 0.5) * 0.35 - 0.2 * vec2f(cos(turn), sin(turn));
     let twinkle = 0.6 + 0.4 * sin(2.0 * turn + h.x * TAU);
-    mote += (1.0 - smoothstep(0.02, 0.11, length(at))) * step(0.72, hash12(id + 11.0)) * twinkle;
+    mote += (1.0 - smoothstep(0.03, 0.15, length(at))) * step(0.55, hash12(id + 11.0)) * twinkle;
   }
 
   var c = params.air * (1.15 - 0.6 * (0.5 - p.y));
-  let amount = (shaft + haze + mote * params.dust * (0.04 + 0.9 * shaft)) * params.brightness;
+  let amount = (shaft + haze) * params.brightness;
   let glare = exp(-3.6 * dist) * 1.2 * params.brightness;
   let lit = 1.0 - exp(-(amount + glare));
-  c = c + (params.light - c * 0.5) * lit;
+  // Squaring the light colour keeps the dim end amber; a straight mix turns it beige.
+  let tint = mix(params.light * params.light, params.light, lit);
+  c = c + (tint - c * 0.5) * lit;
+  let caught = 0.18 + 0.9 * clamp(shaft + 2.0 * haze, 0.0, 1.0);
+  c += mix(params.light, vec3f(1.0), 0.45) * mote * params.dust * caught * params.brightness;
   c += grain(px, 0.012);
   return vec4f(clamp(c, vec3f(0.0), vec3f(1.0)), 1.0);
 }

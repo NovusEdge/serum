@@ -12,9 +12,9 @@ struct Params {
   pale: vec3f,
   // @range(0.025, 0.2) default(0.072) label("Flute width")
   width: f32,
-  // @range(0, 2) default(0.9) label("Refraction")
+  // @range(0, 3) default(1.7) label("Refraction")
   refraction: f32,
-  // @range(0, 1) default(0.55) label("Edge highlight")
+  // @range(0, 1) default(0.45) label("Edge highlight")
   highlight: f32,
   // Whole cycles per 10 s period, so every speed loops.
   // @range(0, 3) default(1) label("Speed")
@@ -42,8 +42,8 @@ fn through(x: f32, y: f32) -> vec3f {
   // Slope of a cylinder's surface, kept finite at the grooves.
   let bend = u / sqrt(1.0 - 0.75 * u * u);
   var c = field(vec2f(x + params.refraction * params.width * bend, y));
-  let groove = smoothstep(0.62, 1.0, abs(u));
-  c *= 1.0 - 0.45 * params.highlight * groove;
+  let groove = smoothstep(0.75, 1.0, abs(u));
+  c *= 1.0 - 0.2 * params.highlight * groove;
   let shine = exp(-(u + 0.55) * (u + 0.55) * 40.0) + 0.35 * exp(-(u - 0.8) * (u - 0.8) * 120.0);
   return c + params.highlight * shine * (0.07 + 0.3 * c);
 }

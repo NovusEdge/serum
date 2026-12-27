@@ -4,15 +4,15 @@
 struct Params {
   // @color default(#07110d) label("Screen")
   screen: vec3f,
-  // @color default(#2f9e6a) label("Faint text")
+  // @color default(#1f6a49) label("Faint text")
   faint: vec3f,
-  // @color default(#d9ffd0) label("Bright text")
+  // @color default(#7cc596) label("Bright text")
   bright: vec3f,
   // @range(8, 40) default(16) label("Cell size")
   cell: f32,
   // @range(1, 6) default(2.6) label("Field scale")
   scale: f32,
-  // @range(0.6, 2) default(1.3) label("Contrast")
+  // @range(0.6, 2) default(1) label("Contrast")
   contrast: f32,
   // @range(0, 3) default(1.6) label("Stir")
   stir: f32,
@@ -58,7 +58,8 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let warp = vec2f(gnoise(q * 0.8 + 0.6 * lap + 7.0), gnoise(q * 0.8 - 0.6 * lap.yx + 23.0));
   var v = 0.5 + fbm(q + warp * 1.4 + 0.35 * lap, 3) * 0.95;
   v = clamp((v - 0.5) * params.contrast + 0.5 + 0.22 * near * min(params.stir, 1.0), 0.0, 1.0);
-  let k = i32(min(floor(v * 10.0), 9.0));
+  // The curve keeps the dense glyphs rare, so text laid over the field stays readable.
+  let k = i32(min(floor(pow(v, 1.4) * 10.0), 9.0));
 
   var ink = 0.0;
   if (local.x < 5.0 && local.y >= 1.0 && local.y < 6.0) {

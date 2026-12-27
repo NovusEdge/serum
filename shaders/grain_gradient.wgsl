@@ -21,9 +21,9 @@ struct Params {
   speed: u32,
 }
 
-fn mass(p: vec2f, at: vec2f, radius: f32, scatter: f32, warp: vec2f) -> f32 {
+fn mass(p: vec2f, at: vec2f, radius: f32, soft: f32, scatter: f32, warp: vec2f) -> f32 {
   let d = length((p + warp - at) * vec2f(0.85, 1.15)) + scatter;
-  return 1.0 - smoothstep(radius - params.softness * 0.5, radius + params.softness * 0.5, d);
+  return 1.0 - smoothstep(radius - soft * 0.5, radius + soft * 0.5, d);
 }
 
 fn shade(uv: vec2f, px: vec2f) -> vec4f {
@@ -40,9 +40,9 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
     gnoise(p * 1.8 + 0.35 * turn.yx + vec2f(1.7, 8.9)));
 
   var c = params.ground;
-  c = mix(c, params.deep, mass(p, vec2f(-0.42, 0.14) + 0.16 * turn, 0.55, scatter, warp));
-  c = mix(c, params.ember, mass(p, vec2f(0.34, -0.2) - 0.18 * turn.yx, 0.42, scatter, warp));
-  c = mix(c, params.light, mass(p, vec2f(0.22, -0.3) + 0.14 * turn.yx, 0.2, scatter, warp));
+  c = mix(c, params.deep, mass(p, vec2f(-0.42, 0.14) + 0.16 * turn, 0.55, params.softness, scatter, warp));
+  c = mix(c, params.ember, mass(p, vec2f(0.34, -0.2) - 0.18 * turn.yx, 0.42, params.softness, scatter, warp));
+  c = mix(c, params.light, mass(p, vec2f(0.22, -0.3) + 0.14 * turn.yx, 0.24, params.softness * 2.0, scatter * 0.4, warp) * 0.9);
   // Signed grain, scaled down near black and white so it reads as texture and not as static.
   let body = 0.35 + 0.65 * sqrt(clamp(4.0 * luma(c) * (1.0 - luma(c)), 0.0, 1.0));
   c += speck * params.roughness * 0.2 * body;

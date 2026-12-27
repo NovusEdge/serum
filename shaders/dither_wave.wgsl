@@ -25,10 +25,11 @@ struct Params {
 
 fn tone(i: u32) -> vec3f {
   if (params.palette == 0u) {
-    if (i == 0u) { return vec3f(0.059, 0.220, 0.059); }
+    // Held to a narrow value range so text stays readable over every band.
+    if (i == 0u) { return vec3f(0.110, 0.271, 0.137); }
     if (i == 1u) { return vec3f(0.188, 0.384, 0.188); }
-    if (i == 2u) { return vec3f(0.545, 0.675, 0.059); }
-    return vec3f(0.678, 0.765, 0.200);
+    if (i == 2u) { return vec3f(0.290, 0.463, 0.165); }
+    return vec3f(0.408, 0.557, 0.157);
   }
   if (params.palette == 1u) {
     if (i == 0u) { return vec3f(0.102, 0.110, 0.157); }

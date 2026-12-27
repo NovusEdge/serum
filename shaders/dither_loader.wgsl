@@ -28,7 +28,8 @@ fn shade(uv: vec2f, px: vec2f) -> vec4f {
   let m = min(frame.resolution.x, frame.resolution.y);
   let wide = min(0.5 * frame.resolution.x / m - 0.1, 0.68);
   let h = params.height;
-  let t = fract(frame.time / 4.0 * f32(params.speed));
+  // Offset so that frame 0, used for stills, shows a part-filled bar.
+  let t = fract(frame.time / 4.0 * f32(params.speed) + 0.36);
   let turn = TAU * t;
 
   let outer = sd_round_box(p, vec2f(wide, h), min(h, 0.03));
