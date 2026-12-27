@@ -15,6 +15,8 @@
 
 <p align="center">
   <a href="https://blshaders.khimani.dev"><b>Try all 70 live in the browser →</b></a>
+  &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md"><b>Add your own →</b></a>
 </p>
 
 ## Shaders
@@ -41,6 +43,20 @@
 <p align="center"><sub>Interactive shaders follow the pointer in the <a href="https://blshaders.khimani.dev">live gallery</a>; these loops show their resting state. 61 more there, from backgrounds and textures to UI effects.</sub></p>
 <!-- shader-grid:end -->
 
+## Install
+
+serum hands you `pkg/shader` shaders, so a project needs both. `pkg/shader` ships with Blood; list it in your `package.blood`:
+
+```blood
+Dep { name: "shader", source: .Blood }
+```
+
+then add serum:
+
+```sh
+blood pkg add https://github.com/NovusEdge/serum --path=serum
+```
+
 ## Use
 
 ```blood
@@ -52,12 +68,12 @@ Each shader's controls (colours, ranges, toggles) come from annotations in its s
 
 ## Contribute
 
-New shaders go in `shaders/<id>.wgsl` and must pass the gates:
+Got a shader? Add it. New shaders go in `shaders/<id>.wgsl` and must pass the gates:
 
 ```sh
 blood run serum_build.main --release -- check <id>
 ```
 
-`check` refuses a shader that breaks its loop seam, exceeds the iteration budget, or ships unlabelled controls. CI renders every loop.
+`check` runs the shader on the CPU at every control's extremes and refuses load errors, unannotated controls and a static shader that moves; it prints the loop's seam score for you to read. CI renders every loop. [CONTRIBUTING.md](CONTRIBUTING.md) walks through writing one, from the header to the pull request.
 
 <p align="center"><sub>MIT · made by <a href="https://github.com/NovusEdge">NovusEdge</a></sub></p>

@@ -1,0 +1,29 @@
+name: Shader idea
+description: Suggest a shader for serum
+labels: ["shader idea"]
+body:
+  - type: textarea
+    id: look
+    attributes:
+      label: What it looks like
+      description: A sentence or two, and a reference image or link if you have one.
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options: [background, texture, pattern, ui, showpiece]
+    validations:
+      required: true
+  - type: textarea
+    id: use
+    attributes:
+      label: Where an app would use it
+      description: A hero, a loading state, a card surface, ...
+  - type: checkboxes
+    id: write
+    attributes:
+      label: Writing it
+      options:
+        - label: I'd like to write this one myself (see CONTRIBUTING.md)
