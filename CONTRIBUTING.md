@@ -39,7 +39,7 @@ Read two or three shaders in `shaders/` before you start: `soft_bands.wgsl` for 
 
 **Loops must close.** The frame at t = T must match t = 0. Build every phase from `fract(frame.time / T)` with T from your header, move noise around a circle instead of along a line, and make a speed control a `u32` count of whole cycles per period. `check` prints the seam PSNR; under about 40 dB, some term is not periodic.
 
-**Count your loop iterations.** Each pixel gets 256 loop iterations in total, shared by every loop, nested loops and prelude loops included (`fbm(p, n)` costs `n`). When the budget runs out, the loop stops early without an error and the shader renders wrong. Count the worst case at every slider's max and stay at or below 200.
+**Count your loop iterations.** Each pixel gets 256 loop iterations in total, shared by every loop, nested loops and prelude loops included (`fbm(p, n)` costs `n`). When the budget runs out, the loop stops early without an error and the shader renders wrong. Count the worst case over every value a control can take (a loop bound like `300 - params.detail` peaks at the slider's min, not its max) and stay at or below 200.
 
 **Pointer shaders** must look complete with the pointer at the centre (every offline render uses it), react visibly at the defaults, and change smoothly as the pointer moves. Never let the pointer change a loop count, a hash input or the loop period.
 
@@ -51,7 +51,12 @@ From the repo root:
 blood run serum_build.main --release -- check <id>
 ```
 
-It must print `ok   <id> (N controls seam P dB)`. A `FAIL` line names the gate. `check` runs your shader on the CPU at the defaults and at every control's min and max, and refuses a broken loop, an unannotated control, `fract(sin(..))`, a static shader that moves, or a pointer shader that ignores the pointer.
+It must print `ok   <id> (N controls seam P dB)` for an animated shader, or `ok   <id> (N controls)` for a static one. A `FAIL` line names the gate. `check` runs your shader on the CPU at the defaults and at every control's min and max, and refuses a load error, an unannotated control, `fract(sin(..))`, a bad header, or a static shader that moves.
+
+Two things it reports but does not refuse, so check them yourself:
+
+- **The seam.** Read the seam PSNR it prints. Around 99 dB means the loop closes exactly; under about 40 dB, something is not periodic.
+- **The pointer.** Nothing tests an `interactive` shader's response. Open it in the gallery's dev server (`npm ci && npx vite` in `site/`, with `site/data` from CI or from `blood run serum_build.main --release -- preview <id> site/data`) and move the pointer across it, corners included.
 
 Then regenerate the package sources and your golden image, and commit them with the shader:
 

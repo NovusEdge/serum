@@ -74,6 +74,6 @@ Got a shader? Add it. New shaders go in `shaders/<id>.wgsl` and must pass the ga
 blood run serum_build.main --release -- check <id>
 ```
 
-`check` refuses a shader that breaks its loop seam, ships unannotated controls, or ignores the rules for pointer shaders. CI renders every loop. [CONTRIBUTING.md](CONTRIBUTING.md) walks through writing one, from the header to the pull request.
+`check` runs the shader on the CPU at every control's extremes and refuses load errors, unannotated controls and a static shader that moves; it prints the loop's seam score for you to read. CI renders every loop. [CONTRIBUTING.md](CONTRIBUTING.md) walks through writing one, from the header to the pull request.
 
 <p align="center"><sub>MIT · made by <a href="https://github.com/NovusEdge">NovusEdge</a></sub></p>
