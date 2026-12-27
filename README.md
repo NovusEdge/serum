@@ -58,6 +58,6 @@ New shaders go in `shaders/<id>.wgsl` and must pass the gates:
 blood run serum_build.main --release -- check <id>
 ```
 
-`check` refuses a shader that breaks its loop seam, exceeds the iteration budget, or ships unlabelled controls. CI renders every loop.
+`check` refuses a shader that breaks its loop seam, ships unannotated controls, or ignores the rules for pointer shaders. CI renders every loop. [CONTRIBUTING.md](CONTRIBUTING.md) walks through writing one, from the header to the pull request.
 
 <p align="center"><sub>MIT · made by <a href="https://github.com/NovusEdge">NovusEdge</a></sub></p>
