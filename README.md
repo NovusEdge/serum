@@ -9,7 +9,7 @@
 
 <p align="center">
   <img alt="license" src="https://img.shields.io/badge/license-MIT-dc1f3a?style=flat-square&labelColor=0a0a0a">
-  <img alt="blood" src="https://img.shields.io/badge/blood-0.0.23-dc1f3a?style=flat-square&labelColor=0a0a0a">
+  <img alt="blood" src="https://img.shields.io/badge/blood-0.0.24-dc1f3a?style=flat-square&labelColor=0a0a0a">
   <img alt="wgsl" src="https://img.shields.io/badge/wgsl-webgpu-dc1f3a?style=flat-square&labelColor=0a0a0a">
 </p>
 
