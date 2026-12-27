@@ -5,9 +5,9 @@ GOAL:    in under 30 s a viewer sees that serum is 70 WGSL shaders for Blood, th
 
 OUTPUT:  Remotion 4.0.551, 1920x1080, H.264 yuv420p + AAC 320k, `out/serum-v0.2.0.mp4`.
 
-TIME:    54 beats. Every frame number comes from `BPM` and `beat(n)` in `src/timeline.ts`; at 130 BPM that is
-         748 frames (24.9 s). Clip lengths set the tempo floor: 120 BPM (the stained_glass reel clip runs two
-         beats), where it is 27 s.
+TIME:    55 beats. Every frame number comes from `BPM` and `beat(n)` in `src/timeline.ts`; at 130 BPM that is
+         762 frames (25.4 s). Clip lengths set the tempo floor: 120 BPM (the stained_glass reel clip runs two
+         beats), where it is 27.5 s.
 
 CAST:    which shader plays where is a set of plain lists in `src/timeline.ts` (REEL, OPEN, POINTERS, CODE_SHADER,
          END_SHADER, plus the version string). Swapping one changes the picture and the capture list, not the
@@ -40,34 +40,34 @@ MOVES:   every section boundary is one of four 5-frame moves, each finishing on 
   The text panel never leaves between the pointer shots and the code: it is edited in place.
 
 SHOTS:   (beats)
-  0-4    SHADERS as a window; the shader inside changes every beat (caustic_pool, desert_dunes, curl_streams,
-         stained_glass). Beat 2 "for Blood" prints under it; beat 3 the `serum v0.2.0` stamp.
-  4      SWELL: the word opens onto stained_glass, which plays on as the first reel shot.
-  4-16   reel: 12 shaders full frame, one per beat. One panel stays bottom-left and shows the call that loads the
+  0-5    SHADERS as a window; the shader inside changes every beat (caustic_pool, desert_dunes, curl_streams,
+         paper_cutout, stained_glass). Beat 2 "for Blood" prints under it; beat 3 the `serum v0.2.0` stamp.
+  5      SWELL: the word opens onto stained_glass, which plays on as the first reel shot.
+  5-17   reel: 12 shaders full frame, one per beat. One panel stays bottom-left and shows the call that loads the
          shader on screen, `serum.load("neon_tubes")`; only the id changes on the cut.
-  16     PINCH: the last reel shot (vhs_tape) closes down into the digits 00.
-  16-20  the count 00 -> 70 as a window onto the 70-cell grid, cells switching on with the count. Lands on 70 at
-         beat 18 with "shaders" under it.
-  20     SWELL: the digits open onto the grid they were showing.
-  20-24  the whole grid playing, "70 shaders" in the band under it. Beat 22: the 58 others dim, the 12 pointer
+  17     PINCH: the last reel shot (vhs_tape) closes down into the digits 00.
+  17-21  the count 00 -> 70 as a window onto the 70-cell grid, cells switching on with the count. Lands on 70 at
+         beat 19 with "shaders" under it.
+  21     SWELL: the digits open onto the grid they were showing.
+  21-25  the whole grid playing, "70 shaders" in the band under it. Beat 23: the 58 others dim, the 12 pointer
          shaders stay lit, and the stamp "12 follow the pointer" prints.
-  24     ZOOM: the grid scales about the gravity_lens cell until it fills the frame; cut to the 1080p capture.
-  24-28  gravity_lens following a drawn cursor; a stamp rides the cursor with its live coordinates.
-  28     PUSH: gravity_lens out left, prism_beam in from the right; the panel stays and its id changes.
-  28-32  prism_beam, the same.
-  32     PUSH: prism_beam out left onto empty ground; the panel stays.
-  32-36  the caption is edited into the snippet: `prism_beam` is deleted and `caustic_pool` typed (beat 32-33),
-         `1  let sh = ` opens in front of the call and `?` closes it (beat 33), line 2 types (beat 33.5-35.5).
-  36     the shader the two lines load spreads out from behind the panel to fill the frame.
-  36-40  caustic_pool behind the panel. Beat 37: the stamp "two lines of Blood".
-  40     PUSH: the code shot out left onto empty ground.
-  40-42  "Want some shaders in" prints, with the line below it left empty.
-  42     the drop mark falls in and lands on the beat with a small squash and a splash; "Blood" fills from the
+  25     ZOOM: the grid scales about the gravity_lens cell until it fills the frame; cut to the 1080p capture.
+  25-29  gravity_lens following a drawn cursor; a stamp rides the cursor with its live coordinates.
+  29     PUSH: gravity_lens out left, prism_beam in from the right; the panel stays and its id changes.
+  29-33  prism_beam, the same.
+  33     PUSH: prism_beam out left onto empty ground; the panel stays.
+  33-37  the caption is edited into the snippet: `prism_beam` is deleted and `caustic_pool` typed (beat 33-34),
+         `1  let sh = ` opens in front of the call and `?` closes it (beat 34), line 2 types (beat 34.5-36.5).
+  37     the shader the two lines load spreads out from behind the panel to fill the frame.
+  37-41  caustic_pool behind the panel. Beat 38: the stamp "two lines of Blood".
+  41     PUSH: the code shot out left onto empty ground.
+  41-43  "Want some shaders in" prints, with the line below it left empty.
+  43     the drop mark falls in and lands on the beat with a small squash and a splash; "Blood" fills from the
          baseline up over 6 f, followed by an ink "?".
-  42-46  drips run from the stems and bowls of the word, each at its own pace, slowing as they lengthen; all
+  43-47  drips run from the stems and bowls of the word, each at its own pace, slowing as they lengthen; all
          have settled a beat before the card leaves.
-  46     the card drains out the bottom over the 5 f before the beat; `serum.` lands on the beat.
-  46-54  `serum.` as a window onto ink_bloom. Beat 48 the URL types; beat 50 `v0.2.0` and "WGSL shaders for Blood".
+  47     the card drains out the bottom over the 5 f before the beat; `serum.` lands on the beat.
+  47-55  `serum.` as a window onto ink_bloom. Beat 49 the URL types; beat 51 `v0.2.0` and "WGSL shaders for Blood".
 
 SOUND:   the score plays one frame late, so a hit lands on its picture event in the decoded file.
 

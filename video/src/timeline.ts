@@ -50,10 +50,10 @@ export const REEL = [
 // saturated colour edge to edge: a dark or centred subject, or black shapes, leaves the letterforms
 // unreadable. The word swells open onto the last one, which plays on as the first reel shot: that
 // clip runs two beats, and 30 frames cover two beats down to 120 BPM.
-export const OPEN = ["caustic_pool", "desert_dunes", "curl_streams", "stained_glass"] as const;
+export const OPEN = ["caustic_pool", "desert_dunes", "curl_streams", "paper_cutout", "stained_glass"] as const;
 
-/** In REEL (so still captured) but not shown: the reel has to end on a 16-beat boundary. */
-const BENCHED: readonly string[] = ["column_hall"];
+/** In REEL (so still captured) but not shown. The reel runs 12 beats: REEL less OPEN less these, plus the hand-over shot. */
+const BENCHED: readonly string[] = [];
 
 // The last one closes down into the count's digits, so it wants colour across the whole frame.
 export const REEL_SHOTS = [OPEN[OPEN.length - 1], ...REEL.filter((id) => !BENCHED.includes(id) && !(OPEN as readonly string[]).includes(id))];
