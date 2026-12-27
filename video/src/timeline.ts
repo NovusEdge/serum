@@ -4,7 +4,7 @@
 export const FPS = 30;
 export const WIDTH = 1920;
 export const HEIGHT = 1080;
-export const BPM = 128;
+export const BPM = 130;
 
 /** Frame of beat n. Rounded per beat: adding a rounded 14 per beat drifts 2 frames by beat 32. */
 export const beat = (n: number) => Math.round((n * FPS * 60) / BPM);
@@ -66,7 +66,10 @@ export function cursorAt(shader: string, frame: number): Pointer {
 // The shaders that play inside the letters of the opening word, one per beat. Chosen for saturated
 // colour edge to edge: a dark or centred subject, or black shapes, leaves the letterforms unreadable.
 export const OPEN = ["caustic_pool", "desert_dunes", "curl_streams", "stained_glass"] as const;
-export const REEL_SHOTS = REEL.filter((id) => !(OPEN as readonly string[]).includes(id));
+// The opening word swells open onto its last shader, which then plays on as the first reel shot:
+// that clip runs two beats, and 30 frames cover two beats down to 120 BPM. column_hall sits out so
+// the reel still ends on a 16-beat boundary.
+export const REEL_SHOTS = [OPEN[OPEN.length - 1], ...REEL.filter((id) => id !== "column_hall" && !(OPEN as readonly string[]).includes(id))];
 
 const reel = OPEN.length;
 const count = reel + REEL_SHOTS.length;
@@ -108,7 +111,7 @@ export const CUES = {
   end: beat(B.end),
 };
 
-// The end card's 8 beats are 113 frames at 128 BPM; 150 covers them at full speed down to 96 BPM.
+// The end card's 8 beats are 111 frames at 130 BPM; 150 covers them at full speed down to 96 BPM.
 export const END_CLIP_FRAMES = 150;
 
 export const CLIPS: Clip[] = [

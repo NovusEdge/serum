@@ -9,6 +9,8 @@ const INK = "#f2f2f2";
 const INK_2 = "#a2a2a2";
 const RED = "#dc1f3a";
 const EDGE = 72;
+/** Frames a window takes to swell open or pinch shut, and a shot takes to slide. */
+const MOVE = 5;
 
 const FONTS = `
 @font-face { font-family: mono; src: url("${staticFile("fonts/OpenMono-Regular.woff2")}") format("woff2"); font-weight: 400; }
@@ -21,15 +23,18 @@ const expoIn = Easing.bezier(0.7, 0, 0.84, 0);
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 const len = (from: number, to: number) => beat(to) - beat(from);
+// Frames from a section's first beat to `n` beats into it. beat() rounds per beat, so a bare
+// beat(n) inside a section drifts a frame off the global grid the score hits.
+const into = (section: number, n: number) => len(section, section + n);
 const interactive = index.shaders.filter((s) => s.interactive).length;
 
 const display: CSSProperties = { fontFamily: "cond", fontWeight: 700, lineHeight: 0.8, letterSpacing: "-0.02em", whiteSpace: "nowrap" };
 const text: CSSProperties = { fontFamily: "mono", fontWeight: 500, whiteSpace: "pre" };
 const stamp: CSSProperties = { ...text, background: RED, color: "#fff", padding: "0 0.4em" };
-const panel: CSSProperties = { ...text, background: GROUND, color: INK_2 };
+const corner: CSSProperties = { position: "absolute", left: EDGE, bottom: EDGE };
 
-function Clip({ name, rate }: { name: string; rate?: number }) {
-  return <Video src={staticFile(`clips/${name}.mp4`)} playbackRate={rate} muted objectFit="cover" style={{ width: "100%", height: "100%" }} />;
+function Clip({ name, from }: { name: string; from?: number }) {
+  return <Video src={staticFile(`clips/${name}.mp4`)} trimBefore={from} muted objectFit="cover" style={{ width: "100%", height: "100%" }} />;
 }
 
 /** Footage settles from 106% over its first beat, so every cut lands with movement. */
@@ -47,8 +52,8 @@ function Wipe({ at = 0, children, style }: { at?: number; children: ReactNode; s
 
 /**
  * A display word cut out of the ground, so the footage behind plays inside the letters. `swell` is
- * a stroke width in px: growing it past the frame floods the whole picture with the footage. `open`
- * drops the cut-out and shows the footage whole without remounting it.
+ * a stroke width in px: at 0 the letters are at rest, past the frame the footage floods the whole
+ * picture. `open` drops the cut-out and shows the footage whole without remounting it.
  */
 function Window({
   footage,
@@ -95,14 +100,86 @@ function Window({
   );
 }
 
-/** Stroke width that floods the frame over the 5 frames before `end`. */
+/** Stroke width that floods the frame over the MOVE frames before `end`: a word opening into a full shot. */
 function useSwell(end: number, reach: number) {
-  return interpolate(useCurrentFrame(), [end - 5, end], [0, reach], { ...clamp, easing: expoIn });
+  return interpolate(useCurrentFrame(), [end - MOVE, end], [0, reach], { ...clamp, easing: expoIn });
 }
+
+/** The reverse: a full shot closing down into the next section's word, at rest on frame `end`. */
+function usePinch(end: number, reach: number) {
+  return interpolate(useCurrentFrame(), [end - MOVE, end], [reach, 0], { ...clamp, easing: expoOut });
+}
+
+const CALL = 'serum.load("';
+const PREFIX = "let sh = ";
+const LINE_2 = "let vals = shader.default_values(sh.schema())";
+const caret = <span style={{ color: RED }}>▌</span>;
+
+/**
+ * The one text panel. At rest it captions a shot with the call that loads it. With `asCode` rising
+ * to 1 the same line is edited into the two-line snippet: the line number and `let sh = ` open in
+ * front of the call, `?` closes it, and line 2 opens underneath.
+ */
+function CodePanel({ id, asCode = 0, line2 = "", editing }: { id: string; asCode?: number; line2?: string; editing?: 1 | 2 }) {
+  const opening: CSSProperties = { display: "inline-block", overflow: "hidden", verticalAlign: "top" };
+  return (
+    <div style={{ ...text, fontWeight: asCode > 0 ? 400 : 500, fontSize: 44, lineHeight: 1.5, background: GROUND, color: asCode > 0 ? INK : INK_2, padding: "14px 30px" }}>
+      <div>
+        <span style={{ ...opening, width: `${asCode * (3 + PREFIX.length)}ch` }}>
+          <span style={{ color: RED }}>1  </span>
+          {PREFIX}
+        </span>
+        {CALL}
+        <span style={{ color: INK }}>{id}</span>
+        {editing === 1 && caret}")
+        {asCode > 0 && "?"}
+      </div>
+      <div style={{ overflow: "hidden", height: `${asCode * 1.5}em` }}>
+        <span style={{ color: RED }}>2  </span>
+        {line2}
+        {editing === 2 && caret}
+      </div>
+    </div>
+  );
+}
+
+const CountCaption = ({ at }: { at: number }) => (
+  <Wipe at={at} style={{ ...text, fontSize: 64, color: INK, textAlign: "center", marginTop: 28 }}>
+    shaders
+  </Wipe>
+);
+
+function EndCaptions() {
+  const f = useCurrentFrame();
+  const url = "blshaders.khimani.dev";
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 56 }}>
+      <div style={{ ...text, fontSize: 64, color: INK, height: 84 }}>{url.slice(0, Math.max(0, (f - into(B.end, 2)) * 2))}</div>
+      <div style={{ display: "flex", gap: 24, alignItems: "center", marginTop: 28, ...text, fontSize: 36, color: INK_2 }}>
+        <Wipe at={into(B.end, 4)} style={stamp}>
+          v0.1.0
+        </Wipe>
+        <Wipe at={into(B.end, 4) + 3}>WGSL shaders for Blood</Wipe>
+      </div>
+    </div>
+  );
+}
+
+const wordmark = (mask: boolean) => (
+  <>
+    serum<span style={{ color: mask ? "#000" : RED }}>.</span>
+  </>
+);
+
+// A section's window is drawn by the section before it for the pinch, so both must lay it out alike.
+const COUNT_SIZE = 860;
+const MARK_SIZE = 440;
+// Opacity, not visibility: a Wipe inside sets its own visibility and would show through.
+const unseen = (node: ReactNode) => <div style={{ opacity: 0 }}>{node}</div>;
 
 function Open() {
   const total = len(B.open, B.reel);
-  const swell = useSwell(total, 900);
+  const swell = useSwell(total, 2000);
   return (
     <Window
       size={480}
@@ -129,28 +206,37 @@ function Open() {
   );
 }
 
-function LoadCall({ id }: { id: string }) {
-  return (
-    <div style={{ ...panel, position: "absolute", left: EDGE, bottom: EDGE, fontSize: 40, padding: "14px 28px" }}>
-      serum.load("<span style={{ color: INK }}>{id}</span>")
-    </div>
-  );
-}
-
 function Reel() {
   const f = useCurrentFrame();
-  const shot = REEL_SHOTS.findLastIndex((_, i) => f >= beat(i));
+  const total = len(B.reel, B.count);
+  const shot = REEL_SHOTS.findLastIndex((_, i) => f >= into(B.reel, i));
+  const closing = f >= total - MOVE;
   return (
-    <AbsoluteFill>
-      {REEL_SHOTS.map((id, i) => (
-        <Sequence key={id} from={beat(i)} durationInFrames={len(i, i + 1)}>
-          <Punch>
-            <Clip name={`reel-${id}`} />
-          </Punch>
+    <Window
+      size={COUNT_SIZE}
+      open={!closing}
+      swell={usePinch(total, 1500)}
+      word={() => "00"}
+      below={unseen(<CountCaption at={0} />)}
+      footage={REEL_SHOTS.map((id, i) => (
+        <Sequence key={id} from={into(B.reel, i)} durationInFrames={len(B.reel + i, B.reel + i + 1)}>
+          {/* Shot 0 is the clip the opening word swelled open onto, carried on without a cut. */}
+          {i === 0 ? (
+            <Clip name={`reel-${id}`} from={len(B.reel - 1, B.reel)} />
+          ) : (
+            <Punch>
+              <Clip name={`reel-${id}`} />
+            </Punch>
+          )}
         </Sequence>
       ))}
-      <LoadCall id={REEL_SHOTS[shot]} />
-    </AbsoluteFill>
+    >
+      {!closing && (
+        <Wipe style={corner}>
+          <CodePanel id={REEL_SHOTS[shot]} />
+        </Wipe>
+      )}
+    </Window>
   );
 }
 
@@ -159,25 +245,23 @@ const CELL_W = 192;
 const CELL_H = 108;
 const ROWS = Math.ceil(index.shaders.length / COLS);
 const GRID_TOP = (1080 - ROWS * CELL_H) / 2;
+const cellAt = (i: number) => ({ left: (i % COLS) * CELL_W, top: GRID_TOP + Math.floor(i / COLS) * CELL_H });
 
-function Grid({ fill, dimAt }: { fill: number; dimAt: number }) {
+const LENS_CELL = cellAt(index.shaders.findIndex((s) => s.id === "gravity_lens"));
+const CELL_FILLS_FRAME = 1920 / CELL_W;
+// The point that stays put while the grid scales until that cell covers the frame.
+const LENS_ORIGIN = `${LENS_CELL.left / (1 - 1 / CELL_FILLS_FRAME)}px ${LENS_CELL.top / (1 - 1 / CELL_FILLS_FRAME)}px`;
+
+function Grid({ fill, dimAt, zoom }: { fill: number; dimAt: number; zoom: number }) {
   const f = useCurrentFrame();
   const dim = interpolate(f, [dimAt, dimAt + 4], [1, 0.16], clamp);
   return (
-    <AbsoluteFill>
+    <AbsoluteFill style={{ transformOrigin: LENS_ORIGIN, transform: `scale(${zoom})` }}>
       {index.shaders.map((s, i) => {
         // Each cell switches on at its own seeded frame, so the grid fills in step with the count.
         const on = Math.floor(random(`cell-${s.id}`) * fill);
         if (f < on) return null;
-        const style: CSSProperties = {
-          position: "absolute",
-          left: (i % COLS) * CELL_W,
-          top: GRID_TOP + Math.floor(i / COLS) * CELL_H,
-          width: CELL_W,
-          height: CELL_H,
-          objectFit: "cover",
-          opacity: s.interactive ? 1 : dim,
-        };
+        const style: CSSProperties = { position: "absolute", ...cellAt(i), width: CELL_W, height: CELL_H, objectFit: "cover", opacity: s.interactive ? 1 : dim };
         if (s.period === null) return <Img key={s.id} src={staticFile(`loops/${s.id}.png`)} style={style} />;
         return (
           <div key={s.id} style={style}>
@@ -191,15 +275,18 @@ function Grid({ fill, dimAt }: { fill: number; dimAt: number }) {
 
 function Count() {
   const f = useCurrentFrame();
+  const total = len(B.count, B.lens);
   const lands = len(B.count, B.countLands);
   const lifts = len(B.count, B.grid);
   const dimAt = len(B.count, B.interactive);
   const n = Math.round(index.shaders.length * interpolate(f, [0, lands], [0, 1], { ...clamp, easing: Easing.bezier(0.33, 0, 0.2, 1) }));
-  const swell = useSwell(lifts, 1500);
+  const swell = useSwell(lifts, 3000);
+  // Ends a frame early so the cell has filled the frame on the last frame before the cut to the real shot.
+  const zoom = interpolate(f, [total - 1 - MOVE, total - 1], [1, CELL_FILLS_FRAME], { ...clamp, easing: expoIn });
   const band = (1080 - ROWS * CELL_H) / 2;
   return (
     <Window
-      size={860}
+      size={COUNT_SIZE}
       swell={swell}
       open={f >= lifts}
       word={() => String(n).padStart(2, "0")}
@@ -207,16 +294,12 @@ function Count() {
         <>
           {/* Cells not yet on leave the digits a readable grey while the count runs. */}
           {f < lifts && <div style={{ position: "absolute", top: GRID_TOP, width: "100%", height: ROWS * CELL_H, background: "#2a2a2a" }} />}
-          <Grid fill={lands} dimAt={dimAt} />
+          <Grid fill={lands} dimAt={dimAt} zoom={zoom} />
         </>
       }
-      below={
-        <Wipe at={lands} style={{ ...text, fontSize: 64, color: INK, textAlign: "center", marginTop: 28, opacity: swell > 0 ? 0 : 1 }}>
-          shaders
-        </Wipe>
-      }
+      below={<div style={{ opacity: swell > 0 ? 0 : 1 }}>{<CountCaption at={lands} />}</div>}
     >
-      {f >= lifts && (
+      {f >= lifts && zoom === 1 && (
         <div style={{ position: "absolute", left: EDGE, bottom: 0, height: band, display: "flex", alignItems: "center", gap: 32, ...text, fontSize: 48, color: INK }}>
           <div>{index.shaders.length} shaders</div>
           <Wipe at={dimAt} style={stamp}>
@@ -236,84 +319,110 @@ function Cursor({ x, y }: { x: number; y: number }) {
   );
 }
 
-function PointerShot({ id }: { id: string }) {
-  const [x, y] = cursorAt(id, useCurrentFrame());
+/** A pointer capture with its cursor and coordinate stamp, starting `from` frames into the capture. */
+function PointerFootage({ id, from = 0 }: { id: string; from?: number }) {
+  const [x, y] = cursorAt(id, useCurrentFrame() + from);
   return (
     <AbsoluteFill>
-      {/* The cursor rides inside the punch so it stays on the spot the shader was captured with. */}
-      <Punch>
-        <Clip name={`pointer-${id}`} />
-        <Cursor x={x * 1920} y={y * 1080} />
-        <div style={{ ...stamp, position: "absolute", left: x * 1920 + 40, top: y * 1080 + 48, fontSize: 30 }}>
-          pointer {x.toFixed(2)} {y.toFixed(2)}
-        </div>
-      </Punch>
-      <LoadCall id={id} />
-    </AbsoluteFill>
-  );
-}
-
-const SNIPPET = ['let sh = serum.load("caustic_pool")?', "let vals = shader.default_values(sh.schema())"];
-
-function Code() {
-  const f = useCurrentFrame();
-  const runs = len(B.code, B.codeRuns);
-  // Line 1 types over the first beat and a half, line 2 over the same span from beat 2.
-  const shown = SNIPPET.map((line, i) => line.slice(0, Math.round(line.length * interpolate(f, [beat(2 * i) + 2, beat(2 * i + 1.5)], [0, 1], clamp))));
-  const typing = shown.findIndex((s, i) => s.length < SNIPPET[i].length);
-  return (
-    <AbsoluteFill style={{ background: GROUND }}>
-      <Sequence from={runs}>
-        <Punch>
-          <Clip name="code-caustic_pool" />
-        </Punch>
-      </Sequence>
-      <div style={{ position: "absolute", left: EDGE, bottom: EDGE, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 20 }}>
-        <Wipe at={runs + beat(1)} style={{ ...stamp, fontSize: 44 }}>
-          two lines of Blood
-        </Wipe>
-        <div style={{ ...panel, fontWeight: 400, fontSize: 46, lineHeight: 1.6, color: INK, padding: "26px 40px 26px 32px", width: `${SNIPPET[1].length + 3}ch`, boxSizing: "content-box" }}>
-          {shown.map((line, i) => (
-            <div key={i}>
-              <span style={{ color: RED }}>{i + 1}  </span>
-              {line}
-              {typing === i && <span style={{ color: RED }}>▌</span>}
-            </div>
-          ))}
-        </div>
+      <Clip name={`pointer-${id}`} from={from} />
+      <Cursor x={x * 1920} y={y * 1080} />
+      <div style={{ ...stamp, position: "absolute", left: x * 1920 + 40, top: y * 1080 + 48, fontSize: 30 }}>
+        pointer {x.toFixed(2)} {y.toFixed(2)}
       </div>
     </AbsoluteFill>
   );
 }
 
-function End() {
+/** Shots change by a push to the left: `enter` slides in from the right from frame 0, `leaveAt` slides out. */
+function Slide({ enter = false, leaveAt, children }: { enter?: boolean; leaveAt?: number; children: ReactNode }) {
   const f = useCurrentFrame();
-  const total = len(B.end, B.out);
-  const url = "blshaders.khimani.dev";
-  const typed = url.slice(0, Math.max(0, (f - beat(2)) * 2));
+  const entered = enter ? interpolate(f, [0, MOVE], [100, 0], { ...clamp, easing: expoOut }) : 0;
+  const left = leaveAt === undefined ? 0 : interpolate(f, [leaveAt, leaveAt + MOVE], [0, -100], { ...clamp, easing: expoOut });
+  return <AbsoluteFill style={{ transform: `translateX(${entered + left}%)` }}>{children}</AbsoluteFill>;
+}
+
+function Pointers() {
+  const f = useCurrentFrame();
+  const swap = len(B.lens, B.prism);
+  return (
+    <AbsoluteFill>
+      <Sequence durationInFrames={swap + MOVE}>
+        <Slide leaveAt={swap}>
+          {/* The cursor rides inside the punch so it stays on the spot the shader was captured with. */}
+          <Punch>
+            <PointerFootage id="gravity_lens" />
+          </Punch>
+        </Slide>
+      </Sequence>
+      <Sequence from={swap}>
+        <Slide enter>
+          <PointerFootage id="prism_beam" />
+        </Slide>
+      </Sequence>
+      <div style={corner}>
+        <CodePanel id={f < swap ? "gravity_lens" : "prism_beam"} />
+      </div>
+    </AbsoluteFill>
+  );
+}
+
+const SWAP_FROM = "prism_beam";
+const SWAP_TO = "caustic_pool";
+// Where the two-line panel sits, as clip-path insets: the loaded shader spreads out from behind it.
+const PANEL_INSET = [1080 - EDGE - 160, 1920 - EDGE - 1360, EDGE, EDGE];
+
+function Code() {
+  const f = useCurrentFrame();
+  const total = len(B.code, B.end);
+  const runs = len(B.code, B.codeRuns);
+  const closing = f >= total - MOVE;
+
+  // The caption left by the last shot is edited in place: its id is deleted and retyped within the
+  // first beat, the rest of line 1 opens around it on beat 1, and line 2 types from beat 1.5 to 3.5.
+  const t = (n: number) => into(B.code, n);
+  const retype = t(0.4);
+  const erased = Math.round(SWAP_FROM.length * interpolate(f, [1, retype], [0, 1], clamp));
+  const typed = Math.round(SWAP_TO.length * interpolate(f, [retype, t(1) - 2], [0, 1], clamp));
+  const id = f < retype ? SWAP_FROM.slice(0, SWAP_FROM.length - erased) : SWAP_TO.slice(0, typed);
+  const asCode = interpolate(f, [t(1), t(1) + 4], [0, 1], { ...clamp, easing: expoOut });
+  const line2 = LINE_2.slice(0, Math.round(LINE_2.length * interpolate(f, [t(1.5), t(3.5)], [0, 1], clamp)));
+  const editing = f < t(1) ? 1 : line2.length < LINE_2.length && f >= t(1.5) ? 2 : undefined;
+
+  const spread = interpolate(f, [runs, runs + MOVE + 1], [1, 0], { ...clamp, easing: expoOut });
   return (
     <Window
-      size={440}
-      // The capture is shorter than the end card at slow tempos; slowed so it never runs out.
-      footage={<Clip name="end-ink_bloom" rate={Math.min(1, (END_CLIP_FRAMES - 2) / total)} />}
-      word={(mask) => (
-        <>
-          serum<span style={{ color: mask ? "#000" : RED }}>.</span>
-        </>
-      )}
-      below={
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: 56 }}>
-          <div style={{ ...text, fontSize: 64, color: INK, height: 84 }}>{typed}</div>
-          <div style={{ display: "flex", gap: 24, alignItems: "center", marginTop: 28, ...text, fontSize: 36, color: INK_2 }}>
-            <Wipe at={beat(4)} style={stamp}>
-              v0.1.0
-            </Wipe>
-            <Wipe at={beat(4) + 3}>WGSL shaders for Blood</Wipe>
-          </div>
-        </div>
+      size={MARK_SIZE}
+      open={!closing}
+      swell={usePinch(total, 1300)}
+      word={wordmark}
+      below={unseen(<EndCaptions />)}
+      footage={
+        <Sequence from={runs}>
+          <AbsoluteFill style={{ clipPath: `inset(${PANEL_INSET.map((px) => `${px * spread}px`).join(" ")})` }}>
+            <Clip name="code-caustic_pool" />
+          </AbsoluteFill>
+        </Sequence>
       }
-    />
+    >
+      <Sequence durationInFrames={MOVE}>
+        <Slide leaveAt={0}>
+          <PointerFootage id={SWAP_FROM} from={len(B.prism, B.code)} />
+        </Slide>
+      </Sequence>
+      {!closing && (
+        <div style={{ ...corner, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 20 }}>
+          <Wipe at={t(5)} style={{ ...stamp, fontSize: 44 }}>
+            two lines of Blood
+          </Wipe>
+          <CodePanel id={id} asCode={asCode} line2={line2} editing={editing} />
+        </div>
+      )}
+    </Window>
   );
+}
+
+function End() {
+  return <Window size={MARK_SIZE} footage={<Clip name="end-ink_bloom" />} word={wordmark} below={<EndCaptions />} />;
 }
 
 const at = (from: number, to: number, node: ReactNode) => (
@@ -325,12 +434,14 @@ const at = (from: number, to: number, node: ReactNode) => (
 export const Release = () => (
   <AbsoluteFill style={{ background: GROUND }}>
     <style>{FONTS}</style>
-    <Audio src={staticFile("score.wav")} />
+    {/* One frame late: on the decoded file a hit otherwise peaks 15-23 ms before its picture event. */}
+    <Sequence from={1}>
+      <Audio src={staticFile("score.wav")} />
+    </Sequence>
     {at(B.open, B.reel, <Open />)}
     {at(B.reel, B.count, <Reel />)}
     {at(B.count, B.lens, <Count />)}
-    {at(B.lens, B.prism, <PointerShot id="gravity_lens" />)}
-    {at(B.prism, B.code, <PointerShot id="prism_beam" />)}
+    {at(B.lens, B.code, <Pointers />)}
     {at(B.code, B.end, <Code />)}
     {at(B.end, B.out, <End />)}
   </AbsoluteFill>
