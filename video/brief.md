@@ -16,8 +16,8 @@ TYPE:    two roles, no others.
   window   Open Mono Condensed Bold, tracking -0.02em, 440-860 px, centred. SHADERS, the count, and the `serum.`
            wordmark (lowercase with its red full stop, as on the site). Filled with footage, never with a colour.
   text     Open Mono Medium (Regular for code), sentence case or code as written, 30-72 px. Ink #f2f2f2 on the
-           ground #0a0a0a. Over footage it sits on a ground-coloured panel with an 8 px red left edge.
-  red      #dc1f3a only as a stamp background under white text, the panel edge, line numbers and the caret.
+           ground #0a0a0a. Over footage it sits on a plain ground-coloured panel, no border.
+  red      #dc1f3a only as a stamp background under white text, line numbers and the caret.
   No glow, no blur, no uppercase outside the window words, no red type.
 
 MOTION:  windows land from 105% over 5 f (ease-out-expo) and leave by swelling: the letter stroke grows over 5 f

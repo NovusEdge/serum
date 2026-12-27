@@ -26,7 +26,7 @@ const interactive = index.shaders.filter((s) => s.interactive).length;
 const display: CSSProperties = { fontFamily: "cond", fontWeight: 700, lineHeight: 0.8, letterSpacing: "-0.02em", whiteSpace: "nowrap" };
 const text: CSSProperties = { fontFamily: "mono", fontWeight: 500, whiteSpace: "pre" };
 const stamp: CSSProperties = { ...text, background: RED, color: "#fff", padding: "0 0.4em" };
-const panel: CSSProperties = { ...text, background: GROUND, borderLeft: `8px solid ${RED}`, color: INK_2 };
+const panel: CSSProperties = { ...text, background: GROUND, color: INK_2 };
 
 function Clip({ name, rate }: { name: string; rate?: number }) {
   return <Video src={staticFile(`clips/${name}.mp4`)} playbackRate={rate} muted objectFit="cover" style={{ width: "100%", height: "100%" }} />;
