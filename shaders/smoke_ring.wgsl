@@ -8,7 +8,7 @@ struct Params {
   smoke: vec3f,
   // @color default(#ff8a47) label("Inner light")
   glow: vec3f,
-  // @range(0.18, 0.3) default(0.25) label("Radius")
+  // @range(0.18, 0.38) default(0.32) label("Radius")
   radius: f32,
   // @range(0.045, 0.1) default(0.07) label("Thickness")
   thickness: f32,

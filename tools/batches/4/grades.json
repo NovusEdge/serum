@@ -1,15 +1,15 @@
 [
-  {"id": "bayer_gradient", "looks": 3, "usefulness": 4, "notes": "Clean chunky dither and a clean loop; the L-shaped swell is plain, give the gradient a rounder or more diagonal sweep."},
-  {"id": "dither_wave", "looks": 4, "usefulness": 3, "notes": "Handsome handheld-green contours, seamless loop; the lightest and darkest bands are too far apart for text, default to less contrast."},
-  {"id": "dither_landscape", "looks": 2, "usefulness": 2, "notes": "Noise dither drowns the scene: hills read as ragged teeth, clouds as specks. Use flat ink hills and dither only the sky."},
-  {"id": "dither_orb", "looks": 2, "usefulness": 2, "notes": "Reads as a dotted blob: no terminator or rim, off-centre, and the backdrop glow scatters stray dots. Cut the glow, sharpen the shading."},
-  {"id": "halftone_cmyk", "looks": 4, "usefulness": 2, "notes": "Bold print look, but a near-duplicate of halftone_waves (rotated dot screens on a drifting gradient) and too loud behind content."},
-  {"id": "dither_loader", "looks": 3, "usefulness": 4, "notes": "Dissolving front reads well; the still and frame 0 show an empty track, so start the loop part-filled. Same job as progress_wave."},
-  {"id": "mesh_gradient", "looks": 4, "usefulness": 5, "notes": "The drop-in hero gradient: smooth blends, five themable points, light grain, seamless loop. Distinct from soft_bands and silk_folds."},
-  {"id": "grain_gradient", "looks": 4, "usefulness": 4, "notes": "Rich blue and ember shapes with tactile grain; the pale hotspot clips to a hard speckled edge, soften its falloff."},
-  {"id": "liquid_chrome", "looks": 4, "usefulness": 4, "notes": "Convincing mirror blob, best showpiece here; thin black reflection outlines alias and the copper half reads matte. Not like lava_lamp."},
-  {"id": "fluted_glass", "looks": 4, "usefulness": 4, "notes": "Glowing colour behind ribs looks premium; flutes read as dark lines more than refraction, raise default refraction so colour steps per rib."},
+  {"id": "bayer_gradient", "looks": 4, "usefulness": 4, "notes": "Fix landed: the gradient now sweeps in a round diagonal arc and the dither bands read cleanly. Loop is seamless."},
+  {"id": "dither_wave", "looks": 4, "usefulness": 4, "notes": "Fix landed: four close greens now sit behind text and the contours still read. Slightly muddy; a lighter fourth tone would lift it."},
+  {"id": "dither_landscape", "looks": 4, "usefulness": 4, "notes": "Fix landed: flat hills, pines, striped sun and clouds read at once. Hills use two greys, so the about line's '1-bit' is now wrong."},
+  {"id": "dither_orb", "looks": 3, "usefulness": 3, "notes": "Fix landed: centred sphere with a terminator and rim, stray dots gone. The five loop frames barely differ; make the turn visible."},
+  {"id": "halftone_cmyk", "looks": 3, "usefulness": 3, "notes": "Calmer, so that half landed, but the pastel inks lost the print punch and it is now closer still to halftone_waves."},
+  {"id": "dither_loader", "looks": 3, "usefulness": 4, "notes": "Fix landed: still shows a part-filled bar. New issue: the full bar fades out as a grid of dark dots and leaves two stray pixels."},
+  {"id": "mesh_gradient", "looks": 4, "usefulness": 5, "notes": "Unchanged, as no fix was asked: still the drop-in hero gradient, smooth blends, themable points, seamless loop."},
+  {"id": "grain_gradient", "looks": 4, "usefulness": 4, "notes": "Fix landed: the pale hotspot now melts into the ember with no speckled edge. Grain and colour as rich as before."},
+  {"id": "liquid_chrome", "looks": 5, "usefulness": 4, "notes": "Fix landed: black outlines are gone and the copper now reflects, so the whole drop reads as polished metal. Best of the batch."},
+  {"id": "fluted_glass", "looks": 4, "usefulness": 4, "notes": "Fix landed: colour now steps rib to rib and bends at the flute edges, so it reads as refraction. Dark gaps between ribs still heavy."},
   {"id": "god_rays", "looks": 4, "usefulness": 4, "notes": "Calm, dark, sits behind text as is; the beige light is dull and dust is barely visible, warm the default. Not like prism_beam."},
-  {"id": "ascii_field", "looks": 4, "usefulness": 3, "notes": "Glyph ramp is legible and the swirls read; bright @ clusters are too busy behind content, lower default contrast."},
-  {"id": "smoke_ring", "looks": 2, "usefulness": 2, "notes": "Checkerboard stipple on the right arc, and the ring breaks into two lobes with a ragged left edge; small and dim in frame."}
+  {"id": "ascii_field", "looks": 4, "usefulness": 4, "notes": "Fix landed: bright clusters are gone, swirls still read and glyphs stay legible. Calm enough to sit behind a terminal-style hero."},
+  {"id": "smoke_ring", "looks": 4, "usefulness": 3, "notes": "Fix landed: one closed ring, no stipple, warm core under grey wisps. Still small in frame and the loop frames look alike; raise radius."}
 ]
